@@ -35,6 +35,15 @@ def utc_to_tai(mjd_utc):
     return Time(mjd_utc, format="mjd", scale="utc").tai.mjd
 
 
+def tai_to_utc_isot(mjd_tai, precision=3):
+    """TAI MJD -> UTC ISO-8601 strings (``2019-04-03T05:00:00.000``), the inverse of ``utc_to_tai``."""
+    from astropy.time import Time
+
+    t = Time(np.atleast_1d(np.asarray(mjd_tai, dtype=float)), format="mjd", scale="tai")
+    t.precision = precision
+    return list(t.utc.isot)
+
+
 def fit_linear_tracklets(group, t, ra, dec):
     """Least-squares fit of ra(t), dec(t), linear in t, independently per group.
 

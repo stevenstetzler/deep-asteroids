@@ -4,6 +4,7 @@ from deep_asteroids.cli.database import *
 from deep_asteroids.cli.ingest import *
 from deep_asteroids.cli.package import *
 from deep_asteroids.cli.plot import *
+from deep_asteroids.cli.publish import *
 from deep_asteroids.cli.query import *
 from deep_asteroids.cli.search import *
 from deep_asteroids.cli.viz import *

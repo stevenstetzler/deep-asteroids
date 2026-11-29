@@ -971,3 +971,20 @@ deep-asteroids query tracklets component night ra_epoch dec_epoch vra vdec --orb
 
 Portions of the code in this repository have been built using AI tools,
 including Claude.
+
+## Publishing to the MPC (#51)
+
+Results carry a vetting label: `cleared` (passes the putative-real cut) or `vetted` (a human looked and
+says it is real). Labels are append-only; the newest wins. Only `vetted` results are exported.
+
+```bash
+deep-asteroids vet clear --night 20190402                      # label putative-real results `cleared`
+deep-asteroids vet mark --run-id RUN --result-num 7 --status vetted --notes "looked real in the movie"
+deep-asteroids vet list --night 20190402
+deep-asteroids publish ades --night 20190402 --output night.psv  # also writes night.psv.map.csv (trkSub -> run_id/result_num)
+```
+
+Each exported result is its tracklet sampled at 4 equally spaced times from the first to the last
+gathered point within 1" of the tracklet. Fixed values: station `W84`, `astCat` Gaia3, `photCat` PS1_DR2,
+band `r`. `rmsRA`/`rmsDec` (and the header names, unless given) are written as `NULL`, which fails ADES
+validation on purpose until #46 supplies uncertainties.

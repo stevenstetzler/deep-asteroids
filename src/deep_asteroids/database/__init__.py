@@ -116,7 +116,8 @@ def import_models():
     import deep_asteroids.database.search
     import deep_asteroids.database.search_run
     import deep_asteroids.database.statistics
-    import deep_asteroids.database.tracklets  # noqa: F401
+    import deep_asteroids.database.tracklets
+    import deep_asteroids.database.vetting  # noqa: F401
 
 
 def dispose_engines():
