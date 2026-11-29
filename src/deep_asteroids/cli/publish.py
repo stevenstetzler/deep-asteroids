@@ -98,6 +98,9 @@ def publish(ctx):
 @publish.command()
 @click.option("--night", "nights", multiple=True, type=int)
 @click.option("--run-id", "run_ids", multiple=True, type=str)
+@click.option("--result-num", "result_nums", multiple=True, type=int, help="Only these result numbers (repeatable)")
+@click.option("--any-status", is_flag=True,
+              help="Ignore the vetting labels (examples/review only; the file fails validation until #46 anyway)")
 @click.option("--output", required=True, type=click.Path(dir_okay=False), help="The ADES PSV file to write")
 @click.option("--include-cleared", is_flag=True,
               help="Also export `cleared` (not yet human-vetted) results -- for review, never for submission")
@@ -106,8 +109,11 @@ def publish(ctx):
 @click.option("--observer", default="NULL", help="Header observer name")
 @click.option("--measurer", default="NULL", help="Header measurer name")
 @click.pass_context
-def ades(ctx, nights, run_ids, output, include_cleared, n_points, submitter, observer, measurer):
+def ades(ctx, nights, run_ids, result_nums, any_status, output, include_cleared, n_points, submitter, observer, measurer):
     """Write the `vetted` results of the selected searches as an ADES PSV file, `--n-points` (4) per result.
+
+    A result matching an MPChecker ephemeris gets that object's permID/provID; one matching an existing
+    MPC tracklet is skipped (already submitted). Needs `crossmatch` already run.
 
     The points are the result's tracklet sampled from the start to the stop of its observing sequence
     (gathered points within 1" of the tracklet), equally spaced. rmsRA/rmsDec are written as NULL until
@@ -126,7 +132,8 @@ def ades(ctx, nights, run_ids, output, include_cleared, n_points, submitter, obs
         selected = set(run_ids)
         if nights:
             selected |= set(session.scalars(select(SearchDefinition.run_id).where(SearchDefinition.night.in_(nights))))
-        summary = collect(session, sorted(selected), include_cleared=include_cleared, n=n_points)
+        summary = collect(session, sorted(selected), include_cleared=include_cleared, n=n_points,
+                           result_nums=result_nums, any_status=any_status)
     with open(output, "w") as f:
         f.write(format_psv(summary.exported, submitter, observer, measurer))
     with open(output + ".map.csv", "w") as f:

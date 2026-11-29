@@ -1,0 +1,18 @@
+# version=2017
+# observatory
+! mpcCode W84
+# submitter
+! name NULL
+# observers
+! name NULL
+# measurers
+! name NULL
+# telescope
+! design Reflector
+! aperture 4.0
+! detector CCD
+permID|provID|trkSub|mode|stn|obsTime|ra|dec|rmsRA|rmsDec|astCat|mag|rmsMag|band|photCat
+||D00001BY|CCD|W84|2019-04-03T05:10:06.168Z|215.7798365|-13.8213455|NULL|NULL|Gaia3|23.36||r|PS1_DR2
+||D00001BY|CCD|W84|2019-04-03T06:34:28.514Z|215.7703113|-13.8180222|NULL|NULL|Gaia3|23.36||r|PS1_DR2
+||D00001BY|CCD|W84|2019-04-03T07:58:50.859Z|215.7607861|-13.8146989|NULL|NULL|Gaia3|23.36||r|PS1_DR2
+||D00001BY|CCD|W84|2019-04-03T09:23:13.205Z|215.7512608|-13.8113756|NULL|NULL|Gaia3|23.36||r|PS1_DR2

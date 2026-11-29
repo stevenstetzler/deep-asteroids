@@ -122,6 +122,69 @@ def test_collect_exports_only_vetted_and_reports_skips(session):
     assert [r.result_id for r in ades.collect(session, ["run"], include_cleared=True).exported] == [vetted.id, cleared.id]
 
 
+def _match(session, result, source, sep, **identity):
+    """A known tracklet of ``source`` and a crossmatch candidate linking it to ``result``."""
+    from datetime import datetime
+
+    from deep_asteroids.database.crossmatch import CrossmatchCandidate
+
+    k = h.add_known(session, source, 215.0, -13.0, 0.2, 0.05, **identity)
+    session.add(CrossmatchCandidate(
+        result_id=result.id, known_tracklet_id=k.id, night=h.NIGHT, source=source, n_times=N, mean_sep_arcsec=sep,
+        min_sep_arcsec=sep, max_sep_arcsec=sep, total_sep_arcsec=sep * N, velocity_diff=0.0,
+        created_at=datetime(2026, 1, 1)))
+    session.flush()
+
+
+def _vetted_results(session, k):
+    h.add_definition(session, "run")
+    rs = h.add_run(session, "run", [TRACK] * k)
+    for r in rs:
+        h.add_gathered(session, r, [0.0] * N, mags=[22.0] * N)
+    set_status(session, [r.id for r in rs], "vetted")
+    return rs
+
+
+def test_mpchecker_match_assigns_perm_and_prov_id(session):
+    near, far, none = _vetted_results(session, 3)
+    _match(session, near, "mpchecker", 0.5, permid="1234", provid="1990 AB1")
+    _match(session, far, "mpchecker", 5.0, permid="99")  # outside the known radius: not a match
+    s = ades.collect(session, ["run"])
+    by_num = {r.result_num: r for r in s.exported}
+    assert (by_num[near.result_num].perm_id, by_num[near.result_num].prov_id) == ("1234", "1990 AB1")
+    assert (by_num[far.result_num].perm_id, by_num[none.result_num].prov_id) == (None, None)
+    rows = [line.split("|") for line in ades.format_psv(s.exported).splitlines() if line.startswith("1234|")]
+    assert len(rows) == 4 and rows[0][:2] == ["1234", "1990 AB1"] and len(rows[0][2]) == 8  # trkSub always set
+
+
+def test_result_matching_two_known_objects_is_skipped_as_ambiguous(session):
+    (r,) = _vetted_results(session, 1)
+    _match(session, r, "mpchecker", 0.5, permid="1")
+    _match(session, r, "mpchecker", 1.0, permid="2")
+    s = ades.collect(session, ["run"])
+    assert not s.exported and "ambiguous" in s.skipped[0][2]
+
+
+@pytest.mark.parametrize("source", ["mpc_linked", "mpc_observation"])
+def test_result_matching_an_existing_mpc_tracklet_is_never_exported(session, source):
+    submitted, other = _vetted_results(session, 2)
+    _match(session, submitted, source, 1.0, trkid="K19A001", provid="2019 AA1")
+    _match(session, other, source, 4.0)  # too far to be the same object
+    s = ades.collect(session, ["run"])
+    assert [r.result_num for r in s.exported] == [other.result_num]
+    assert "already submitted" in s.skipped[0][2] and "K19A001" in s.skipped[0][2]
+    assert [r.result_num for r in ades.collect(session, ["run"], any_status=True).exported] == [other.result_num]
+
+
+def test_any_status_and_result_nums(session):
+    a, b = _vetted_results(session, 2)
+    set_status(session, [a.id], "cleared")  # newest label is no longer vetted
+    assert [r.result_num for r in ades.collect(session, ["run"]).exported] == [b.result_num]
+    assert len(ades.collect(session, ["run"], any_status=True).exported) == 2
+    assert [r.result_num for r in ades.collect(session, ["run"], any_status=True, result_nums=[a.result_num]).exported] \
+        == [a.result_num]
+
+
 def test_psv_has_placeholder_uncertainties_and_utc_times(session):
     h.add_definition(session, "run")
     vetted, nomag = h.add_run(session, "run", [TRACK] * 2)
@@ -133,6 +196,7 @@ def test_psv_has_placeholder_uncertainties_and_utc_times(session):
     lines = text.splitlines()
     assert "! mpcCode W84" in lines and "! name Me" in lines
     header = lines.index("|".join(ades.COLUMNS))
+    assert ades.COLUMNS[:3] == ("permID", "provID", "trkSub")
     rows = [dict(zip(ades.COLUMNS, line.split("|"))) for line in lines[header + 1:]]
     assert len(rows) == 8 and {len(line.split("|")) for line in lines[header + 1:]} == {len(ades.COLUMNS)}
     first = rows[0]

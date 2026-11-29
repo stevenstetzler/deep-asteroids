@@ -988,3 +988,22 @@ Each exported result is its tracklet sampled at 4 equally spaced times from the 
 gathered point within 1" of the tracklet. Fixed values: station `W84`, `astCat` Gaia3, `photCat` PS1_DR2,
 band `r`. `rmsRA`/`rmsDec` (and the header names, unless given) are written as `NULL`, which fails ADES
 validation on purpose until #46 supplies uncertainties.
+
+`publish ades` also needs `crossmatch` already run, and uses it for two things: a result matching an
+MPChecker ephemeris (within 2") gets that object's `permID`/`provID` (one matching several different
+objects is skipped as ambiguous), and a result matching an existing MPC tracklet (`mpc_linked` or
+`mpc_observation`, within 2") is **skipped, never re-exported** -- it has already been submitted.
+Skips are listed in the command's output.
+
+**TODO -- `trkSub`:** it is currently `D` + the result's database id in base 36, a placeholder. We will want
+a custom string, likely a combination of night / field / CCD number and maybe the tracklet's
+ra/dec/vra/vdec at `tmin`. The ADES constraints: *Observer-assigned tracklet identifier, unique within
+submission batch... Observers are encouraged to use values with eight or fewer alphanumeric characters...
+Mandatory for observer submission if neither permID nor provID are filled. Can also be used by observers to
+distinguish individual tracklets among observations with the same designation in a given batch. Not altered
+by the MPC.* (`publish/ades.py: track_id`.)
+
+Example: `docs/examples/viz/result_20190402_ccd41_24/ades.psv` (+ `.map.csv`) is result 24 of
+`deep-decam-A0b-ccd41-20190402`. It was made from the one-night SQLite snapshot (no cross-match or
+vetting data), with `--any-status`, so it shows the format only: no `permID`/`provID`, and the result
+was not actually vetted.
