@@ -105,11 +105,16 @@ def publish(ctx):
 @click.option("--include-cleared", is_flag=True,
               help="Also export `cleared` (not yet human-vetted) results -- for review, never for submission")
 @click.option("--n-points", type=click.IntRange(min=2), default=4, show_default=True)
-@click.option("--submitter", default="NULL", help="Header submitter name (NULL fails ADES validation)")
-@click.option("--observer", default="NULL", help="Header observer name")
-@click.option("--measurer", default="NULL", help="Header measurer name")
+@click.option("--omit-rms", is_flag=True,
+              help="Drop the rmsRA/rmsDec columns (optional in the ADES schema). The file then VALIDATES, so "
+                   "this is for checking the rest of the file only, until #46 provides uncertainties")
+@click.option("--observer", "observers", multiple=True,
+              help="Observer name for the header (repeatable); TODO: from the proposal. Omitted when none given")
+@click.option("--submitter", default=None, help="Header submitter name (default: Steven Stetzler)")
+@click.option("--measurer", default=None, help="Header measurer name (default: S. Stetzler)")
 @click.pass_context
-def ades(ctx, nights, run_ids, result_nums, any_status, output, include_cleared, n_points, submitter, observer, measurer):
+def ades(ctx, nights, run_ids, result_nums, any_status, output, include_cleared, n_points, omit_rms, observers,
+         submitter, measurer):
     """Write the `vetted` results of the selected searches as an ADES PSV file, `--n-points` (4) per result.
 
     A result matching an MPChecker ephemeris gets that object's permID/provID; one matching an existing
@@ -134,5 +139,10 @@ def ades(ctx, nights, run_ids, result_nums, any_status, output, include_cleared,
             selected |= set(session.scalars(select(SearchDefinition.run_id).where(SearchDefinition.night.in_(nights))))
         summary = collect(session, sorted(selected), include_cleared=include_cleared, n=n_points,
                            result_nums=result_nums, any_status=any_status)
-    write_files(summary, output, submitter, observer, measurer)
+    header = {"omit_rms": omit_rms, "observers": observers}
+    if submitter:
+        header["submitter"] = submitter
+    if measurer:
+        header["measurer"] = measurer
+    write_files(summary, output, **header)
     click.echo(summary.format())

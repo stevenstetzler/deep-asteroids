@@ -1,18 +1,20 @@
-# version=2017
+# version=2022
 # observatory
 ! mpcCode W84
 # submitter
-! name NULL
-# observers
-! name NULL
+! name Steven Stetzler
+! institution Jet Propulsion Laboratory, California Institute of Technology
 # measurers
-! name NULL
+! name S. Stetzler
 # telescope
+! name NSF Víctor M. Blanco 4-meter Telescope
 ! design Reflector
 ! aperture 4.0
 ! detector CCD
-permID|provID|trkSub|mode|stn|obsTime|ra|dec|rmsRA|rmsDec|astCat|mag|rmsMag|band|photCat
-||D0005Z6G|CCD|W84|2019-04-03T05:10:05.668Z|215.7798365|-13.8213455|NULL|NULL|Gaia3|23.36||r|PS1_DR2
-||D0005Z6G|CCD|W84|2019-04-03T06:34:28.014Z|215.7703113|-13.8180222|NULL|NULL|Gaia3|23.36||r|PS1_DR2
-||D0005Z6G|CCD|W84|2019-04-03T07:58:50.359Z|215.7607861|-13.8146989|NULL|NULL|Gaia3|23.36||r|PS1_DR2
-||D0005Z6G|CCD|W84|2019-04-03T09:23:12.705Z|215.7512608|-13.8113756|NULL|NULL|Gaia3|23.36||r|PS1_DR2
+# software
+! astrometry LSST Science Pipelines
+permID|provID|trkSub|mode|stn|obsTime|ra|dec|astCat|mag|rmsMag|band|fltr|photCat
+||D0005Z6G|CCD|W84|2019-04-03T05:10:05.668Z|215.7798365|-13.8213455|Gaia3|23.36||r|VR|PS1_DR1
+||D0005Z6G|CCD|W84|2019-04-03T06:34:28.014Z|215.7703113|-13.8180222|Gaia3|23.36||r|VR|PS1_DR1
+||D0005Z6G|CCD|W84|2019-04-03T07:58:50.359Z|215.7607861|-13.8146989|Gaia3|23.36||r|VR|PS1_DR1
+||D0005Z6G|CCD|W84|2019-04-03T09:23:12.705Z|215.7512608|-13.8113756|Gaia3|23.36||r|VR|PS1_DR1

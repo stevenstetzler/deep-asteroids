@@ -192,20 +192,23 @@ def test_psv_has_placeholder_uncertainties_and_utc_times(session):
     h.add_gathered(session, nomag, [0.0] * N)
     set_status(session, [vetted.id, nomag.id], "vetted")
 
-    text = ades.format_psv(ades.collect(session, ["run"]).exported, submitter="Me")
+    text = ades.format_psv(ades.collect(session, ["run"]).exported)
     lines = text.splitlines()
-    assert "! mpcCode W84" in lines and "! name Me" in lines
+    assert "! mpcCode W84" in lines and "! name Steven Stetzler" in lines and "! name S. Stetzler" in lines
+    assert "! name NSF Víctor M. Blanco 4-meter Telescope" in lines and "! astrometry LSST Science Pipelines" in lines
+    assert "# observers" not in lines  # TODO: names from the proposal
     header = lines.index("|".join(ades.COLUMNS))
     assert ades.COLUMNS[:3] == ("permID", "provID", "trkSub")
     rows = [dict(zip(ades.COLUMNS, line.split("|"))) for line in lines[header + 1:]]
     assert len(rows) == 8 and {len(line.split("|")) for line in lines[header + 1:]} == {len(ades.COLUMNS)}
     first = rows[0]
+    assert (first["band"], first["fltr"], first["photCat"]) == ("r", "VR", "PS1_DR1")
     assert (first["rmsRA"], first["rmsDec"]) == ("NULL", "NULL")  # fails validation by design (#46)
     assert (first["stn"], first["mode"], first["astCat"]) == ("W84", "CCD", "Gaia3")
-    assert (first["mag"], first["band"], first["photCat"]) == ("22.00", "r", "PS1_DR2")
+    assert first["mag"] == "22.00"
     assert first["obsTime"].endswith("Z") and first["obsTime"].startswith("2019-04-0")
     assert len(first["trkSub"]) == 8 and len({r["trkSub"] for r in rows[:4]}) == 1
-    assert (rows[4]["mag"], rows[4]["band"], rows[4]["photCat"]) == ("", "", "")  # no magnitude: no band/photCat
+    assert (rows[4]["mag"], rows[4]["band"], rows[4]["fltr"], rows[4]["photCat"]) == ("", "", "", "")  # no magnitude: no band/photCat
 
 
 def test_cli(db_url, tmp_path):
@@ -229,3 +232,35 @@ def test_cli(db_url, tmp_path):
     assert path.read_text().count("NULL|NULL") == 4
     mapping = (tmp_path / "out.psv.map.csv").read_text().splitlines()
     assert mapping[0] == "trkSub,run_id,result_num,result_id" and mapping[1].split(",")[1:3] == ["run", "0"]
+
+
+def _written(session, tmp_path, **header):
+    from deep_asteroids.publish.ades import write_files
+
+    path = tmp_path / "out.psv"
+    write_files(ades.collect(session, ["run"]), path.as_posix(), **header)
+    return path
+
+
+def test_omit_rms_drops_the_columns(session, tmp_path):
+    _vetted_results(session, 1)
+    assert "rmsRA" in _written(session, tmp_path).read_text(encoding="utf-8")
+    text = _written(session, tmp_path, omit_rms=True).read_text(encoding="utf-8")
+    assert "rmsRA" not in text and "rmsDec" not in text and "NULL" not in text
+
+
+def test_observers_block_when_given(session, tmp_path):
+    _vetted_results(session, 1)
+    text = _written(session, tmp_path, observers=["A. Observer", "B. Observer"]).read_text(encoding="utf-8")
+    assert "# observers\n! name A. Observer\n! name B. Observer\n# measurers" in text
+
+
+def test_the_ades_validator_accepts_the_file_once_uncertainties_are_omitted_and_rejects_NULL(session, tmp_path):
+    pytest.importorskip("ades")
+    from deep_asteroids.publish.validate import validate_psv
+
+    _vetted_results(session, 2)
+    ok, output = validate_psv(_written(session, tmp_path, omit_rms=True))
+    assert ok, output
+    ok, output = validate_psv(_written(session, tmp_path))  # rmsRA/rmsDec = NULL
+    assert not ok, output

@@ -6,9 +6,13 @@ submit that line sampled at four times: the first and last time of the *observin
 min/max time of the gathered points within ``MAX_RESIDUAL_ARCSEC`` (1") of the tracklet -- and two more
 equally spaced between them. Times are converted TAI -> UTC for ``obsTime``.
 
-Uncertainties are **not** estimated yet (#46): ``rmsRA``/``rmsDec`` are written as the literal
-``NULL``, which fails ADES validation, so nothing can be submitted before #46 fills them in.
-The same goes for the submitter/observer/measurer names in the header until given on the CLI.
+Uncertainties are **not** estimated yet (#46): ``rmsRA`` (the *random component of the RA cos(Dec) 1 sigma
+uncertainty, in arcseconds*) and ``rmsDec`` are written as the literal ``NULL``, which fails ADES validation,
+so nothing can be submitted before #46 fills them in. They are optional in the ADES schema, so
+``omit_rms=True`` drops the columns -- that *does* validate, so use it only to check the rest of the file.
+
+TODO: the header's ``observers`` block is omitted (it is optional in the schema). It needs the observers'
+names from the observing proposal; pass them as ``observers`` once we have them.
 
 Identification and guardrails, from the cross-match (``crossmatch``; needs it already run):
 
@@ -33,8 +37,14 @@ from deep_asteroids.publish.vetting import current_statuses
 N_POINTS = 4
 STATION = "W84"  # CTIO, Blanco/DECam
 AST_CAT = "Gaia3"
-PHOT_CAT = "PS1_DR2"
-BAND = "r"
+PHOT_CAT = "PS1_DR1"  # our catalog is dated 2017
+BAND = "r"  # the photometric band the magnitude is calibrated to (via PS1)
+FLTR = "VR"  # the filter actually used
+TELESCOPE_NAME = "NSF Víctor M. Blanco 4-meter Telescope"
+SUBMITTER_NAME = "Steven Stetzler"
+SUBMITTER_INSTITUTION = "Jet Propulsion Laboratory, California Institute of Technology"
+MEASURER_NAME = "S. Stetzler"
+ASTROMETRY_SOFTWARE = "LSST Science Pipelines"
 MODE = "CCD"
 PLACEHOLDER = "NULL"  # not a number: fails ADES validation by design (see module docstring)
 # the same radii `classify` uses to call a result known / already submitted
@@ -42,7 +52,7 @@ KNOWN_RADIUS_ARCSEC = Thresholds.known_radius_arcsec
 SUBMITTED_RADIUS_ARCSEC = Thresholds.submitted_radius_arcsec
 MPC_TRACKLET_SOURCES = ("mpc_linked", "mpc_observation")
 COLUMNS = ("permID", "provID", "trkSub", "mode", "stn", "obsTime", "ra", "dec", "rmsRA", "rmsDec", "astCat", "mag", "rmsMag",
-           "band", "photCat")
+           "band", "fltr", "photCat")
 
 
 def track_positions(vra, vdec, ra_0, dec_0, t):
@@ -184,29 +194,39 @@ def collect(session, run_ids, include_cleared=False, n=N_POINTS, result_nums=Non
     return summary
 
 
-def format_psv(results, submitter=PLACEHOLDER, observer=PLACEHOLDER, measurer=PLACEHOLDER):
+def format_psv(results, submitter=SUBMITTER_NAME, institution=SUBMITTER_INSTITUTION, measurer=MEASURER_NAME,
+               observers=(), omit_rms=False):
     """The ADES PSV text for ``results`` (``ExportedResult`` list)."""
+    columns = [c for c in COLUMNS if not (omit_rms and c in ("rmsRA", "rmsDec"))]
     lines = [
-        "# version=2017", "# observatory", f"! mpcCode {STATION}",
-        "# submitter", f"! name {submitter}",
-        "# observers", f"! name {observer}",
+        "# version=2022", "# observatory", f"! mpcCode {STATION}",
+        "# submitter", f"! name {submitter}", f"! institution {institution}",
+    ]
+    if observers:  # optional in the schema; TODO: names from the proposal
+        lines += ["# observers"] + [f"! name {o}" for o in observers]
+    lines += [
         "# measurers", f"! name {measurer}",
-        "# telescope", "! design Reflector", "! aperture 4.0", "! detector CCD",
-        "|".join(COLUMNS),
+        "# telescope", f"! name {TELESCOPE_NAME}", "! design Reflector", "! aperture 4.0", "! detector CCD",
+        "# software", f"! astrometry {ASTROMETRY_SOFTWARE}",
+        "|".join(columns),
     ]
     for r in results:
         for obs_time, ra, dec in zip(tai_to_utc_isot(r.t), r.ra, r.dec):
             mag = "" if r.mag is None else f"{r.mag:.2f}"
-            lines.append("|".join([
-                r.perm_id or "", r.prov_id or "", r.trk_sub, MODE, STATION, obs_time + "Z", f"{ra:.7f}", f"{dec:.7f}", PLACEHOLDER, PLACEHOLDER,
-                AST_CAT, mag, "", BAND if mag else "", PHOT_CAT if mag else ""]))
+            row = {
+                "permID": r.perm_id or "", "provID": r.prov_id or "", "trkSub": r.trk_sub, "mode": MODE,
+                "stn": STATION, "obsTime": obs_time + "Z", "ra": f"{ra:.7f}", "dec": f"{dec:.7f}",
+                "rmsRA": PLACEHOLDER, "rmsDec": PLACEHOLDER, "astCat": AST_CAT, "mag": mag, "rmsMag": "",
+                "band": BAND if mag else "", "fltr": FLTR if mag else "", "photCat": PHOT_CAT if mag else ""}
+            lines.append("|".join(row[c] for c in columns))
     return "\n".join(lines) + "\n"
 
 
-def write_files(summary, output, submitter=PLACEHOLDER, observer=PLACEHOLDER, measurer=PLACEHOLDER):
-    """Write ``output`` (the PSV) and ``<output>.map.csv`` (``trkSub`` -> run_id/result_num/result_id)."""
-    with open(output, "w") as f:
-        f.write(format_psv(summary.exported, submitter, observer, measurer))
+def write_files(summary, output, **header):
+    """Write ``output`` (the PSV, UTF-8; ``header`` is ``format_psv``'s keywords) and ``<output>.map.csv``
+    (``trkSub`` -> run_id/result_num/result_id)."""
+    with open(output, "w", encoding="utf-8") as f:
+        f.write(format_psv(summary.exported, **header))
     with open(output + ".map.csv", "w") as f:
         f.write("trkSub,run_id,result_num,result_id\n")
         for r in summary.exported:

@@ -985,9 +985,18 @@ deep-asteroids publish ades --night 20190402 --output night.psv  # also writes n
 ```
 
 Each exported result is its tracklet sampled at 4 equally spaced times from the first to the last
-gathered point within 1" of the tracklet. Fixed values: station `W84`, `astCat` Gaia3, `photCat` PS1_DR2,
-band `r`. `rmsRA`/`rmsDec` (and the header names, unless given) are written as `NULL`, which fails ADES
-validation on purpose until #46 supplies uncertainties.
+gathered point within 1" of the tracklet. Fixed values: station `W84`, `astCat` Gaia3, `photCat` PS1_DR1
+(our catalog is dated 2017), `band` r, `fltr` VR. `rmsRA` (the *random component of the RA cos(Dec) 1σ
+uncertainty, in arcseconds*) and `rmsDec` are written as `NULL`, which fails ADES validation on purpose until
+#46 supplies uncertainties; `--omit-rms` drops the columns instead (they are optional in the schema), which
+*does* validate -- use it only to check the rest of the file.
+
+Validate with the MPC's `iau-ades` package (a dependency): `valsubmit.py` checks XML, so convert first --
+`python -m ades.psvtoxml night.psv night.xml && python -m ades.valsubmit night.xml` (from a scratch
+directory: it writes `valsubmit.file`), or `deep_asteroids.publish.validate.validate_psv(path)`.
+
+**TODO -- observers:** the header's `observers` block is omitted (optional in the schema). It needs the
+observers' names from the observing proposal; pass them with `--observer`.
 
 `publish ades` also needs `crossmatch` already run, and uses it for two things: a result matching an
 MPChecker ephemeris (within 2") gets that object's `permID`/`provID` (one matching several different
@@ -1005,5 +1014,6 @@ by the MPC.* (`publish/ades.py: track_id`.)
 
 Example: `docs/examples/viz/result_20190402_ccd41_24/ades.psv` (+ `.map.csv`) is result 24 of
 `deep-decam-A0b-ccd41-20190402-VR`, exported read-only from the production Postgres database with
-`--any-status` (the result is not actually vetted). It has no cross-match candidates, so it is unmatched:
-no `permID`/`provID`, and nothing for the resubmission guardrail to skip.
+`--any-status --omit-rms` (the result is not actually vetted, and uncertainties are #46). It passes
+`valsubmit.py`; the same file with `rmsRA`/`rmsDec` = `NULL` does not. The result has no cross-match
+candidates, so it is unmatched: no `permID`/`provID`, and nothing for the resubmission guardrail to skip.
