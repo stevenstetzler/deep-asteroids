@@ -971,3 +971,49 @@ deep-asteroids query tracklets component night ra_epoch dec_epoch vra vdec --orb
 
 Portions of the code in this repository have been built using AI tools,
 including Claude.
+
+## Publishing to the MPC (#51)
+
+Results carry a vetting label: `cleared` (passes the putative-real cut) or `vetted` (a human looked and
+says it is real). Labels are append-only; the newest wins. Only `vetted` results are exported.
+
+```bash
+deep-asteroids vet clear --night 20190402                      # label putative-real results `cleared`
+deep-asteroids vet mark --run-id RUN --result-num 7 --status vetted --notes "looked real in the movie"
+deep-asteroids vet list --night 20190402
+deep-asteroids publish ades --night 20190402 --output night.psv  # also writes night.psv.map.csv (trkSub -> run_id/result_num)
+```
+
+Each exported result is its tracklet sampled at 4 equally spaced times from the first to the last
+gathered point within 1" of the tracklet. Fixed values: station `W84`, `astCat` Gaia3, `photCat` PS1_DR1
+(our catalog is dated 2017), `band` r, `fltr` VR. `rmsRA` (the *random component of the RA cos(Dec) 1σ
+uncertainty, in arcseconds*) and `rmsDec` are written as `NULL`, which fails ADES validation on purpose until
+#46 supplies uncertainties; `--omit-rms` drops the columns instead (they are optional in the schema), which
+*does* validate -- use it only to check the rest of the file.
+
+Validate with the MPC's `iau-ades` package (a dependency): `valsubmit.py` checks XML, so convert first --
+`python -m ades.psvtoxml night.psv night.xml && python -m ades.valsubmit night.xml` (from a scratch
+directory: it writes `valsubmit.file`), or `deep_asteroids.publish.validate.validate_psv(path)`.
+
+**TODO -- observers:** the header's `observers` block is omitted (optional in the schema). It needs the
+observers' names from the observing proposal; pass them with `--observer`.
+
+`publish ades` also needs `crossmatch` already run, and uses it for two things: a result matching an
+MPChecker ephemeris (within 2") gets that object's `permID`/`provID` (one matching several different
+objects is skipped as ambiguous), and a result matching an existing MPC tracklet (`mpc_linked` or
+`mpc_observation`, within 2") is **skipped, never re-exported** -- it has already been submitted.
+Skips are listed in the command's output.
+
+**TODO -- `trkSub`:** it is currently `D` + the result's database id in base 36, a placeholder. We will want
+a custom string, likely a combination of night / field / CCD number and maybe the tracklet's
+ra/dec/vra/vdec at `tmin`. The ADES constraints: *Observer-assigned tracklet identifier, unique within
+submission batch... Observers are encouraged to use values with eight or fewer alphanumeric characters...
+Mandatory for observer submission if neither permID nor provID are filled. Can also be used by observers to
+distinguish individual tracklets among observations with the same designation in a given batch. Not altered
+by the MPC.* (`publish/ades.py: track_id`.)
+
+Example: `docs/examples/viz/result_20190402_ccd41_24/ades.psv` (+ `.map.csv`) is result 24 of
+`deep-decam-A0b-ccd41-20190402-VR`, exported read-only from the production Postgres database with
+`--any-status --omit-rms` (the result is not actually vetted, and uncertainties are #46). It passes
+`valsubmit.py`; the same file with `rmsRA`/`rmsDec` = `NULL` does not. The result has no cross-match
+candidates, so it is unmatched: no `permID`/`provID`, and nothing for the resubmission guardrail to skip.
