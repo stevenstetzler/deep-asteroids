@@ -1004,6 +1004,6 @@ distinguish individual tracklets among observations with the same designation in
 by the MPC.* (`publish/ades.py: track_id`.)
 
 Example: `docs/examples/viz/result_20190402_ccd41_24/ades.psv` (+ `.map.csv`) is result 24 of
-`deep-decam-A0b-ccd41-20190402`. It was made from the one-night SQLite snapshot (no cross-match or
-vetting data), with `--any-status`, so it shows the format only: no `permID`/`provID`, and the result
-was not actually vetted.
+`deep-decam-A0b-ccd41-20190402-VR`, exported read-only from the production Postgres database with
+`--any-status` (the result is not actually vetted). It has no cross-match candidates, so it is unmatched:
+no `permID`/`provID`, and nothing for the resubmission guardrail to skip.

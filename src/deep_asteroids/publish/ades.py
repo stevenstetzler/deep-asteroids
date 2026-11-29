@@ -163,7 +163,7 @@ def collect(session, run_ids, include_cleared=False, n=N_POINTS, result_nums=Non
     if result_nums:
         q = q.where(Result.result_num.in_(list(result_nums)))
     rows = session.execute(q).all()
-    status = current_statuses(session, [r[0] for r in rows])
+    status = {} if any_status else current_statuses(session, [r[0] for r in rows])  # any_status needs no labels table
     for rid, run_id, num, *tracklet in rows:
         if not any_status and status.get(rid) not in wanted:
             continue
@@ -201,3 +201,13 @@ def format_psv(results, submitter=PLACEHOLDER, observer=PLACEHOLDER, measurer=PL
                 r.perm_id or "", r.prov_id or "", r.trk_sub, MODE, STATION, obs_time + "Z", f"{ra:.7f}", f"{dec:.7f}", PLACEHOLDER, PLACEHOLDER,
                 AST_CAT, mag, "", BAND if mag else "", PHOT_CAT if mag else ""]))
     return "\n".join(lines) + "\n"
+
+
+def write_files(summary, output, submitter=PLACEHOLDER, observer=PLACEHOLDER, measurer=PLACEHOLDER):
+    """Write ``output`` (the PSV) and ``<output>.map.csv`` (``trkSub`` -> run_id/result_num/result_id)."""
+    with open(output, "w") as f:
+        f.write(format_psv(summary.exported, submitter, observer, measurer))
+    with open(output + ".map.csv", "w") as f:
+        f.write("trkSub,run_id,result_num,result_id\n")
+        for r in summary.exported:
+            f.write(f"{r.trk_sub},{r.run_id},{r.result_num},{r.result_id}\n")

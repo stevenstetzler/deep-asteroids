@@ -124,7 +124,7 @@ def ades(ctx, nights, run_ids, result_nums, any_status, output, include_cleared,
 
     from deep_asteroids.database import create_db
     from deep_asteroids.database.search import SearchDefinition
-    from deep_asteroids.publish.ades import collect, format_psv
+    from deep_asteroids.publish.ades import collect, write_files
 
     if not (nights or run_ids):
         raise click.UsageError("select searches with --night and/or --run-id")
@@ -134,10 +134,5 @@ def ades(ctx, nights, run_ids, result_nums, any_status, output, include_cleared,
             selected |= set(session.scalars(select(SearchDefinition.run_id).where(SearchDefinition.night.in_(nights))))
         summary = collect(session, sorted(selected), include_cleared=include_cleared, n=n_points,
                            result_nums=result_nums, any_status=any_status)
-    with open(output, "w") as f:
-        f.write(format_psv(summary.exported, submitter, observer, measurer))
-    with open(output + ".map.csv", "w") as f:
-        f.write("trkSub,run_id,result_num,result_id\n")
-        for r in summary.exported:
-            f.write(f"{r.trk_sub},{r.run_id},{r.result_num},{r.result_id}\n")
+    write_files(summary, output, submitter, observer, measurer)
     click.echo(summary.format())
