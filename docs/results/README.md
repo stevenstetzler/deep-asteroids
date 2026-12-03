@@ -157,8 +157,10 @@ docstring for its arguments):
   point, so the default scan still costs only about a minute and a half over the VR full-survey
   results, not 61x a single-offset run.
 - `results/position_uncertainty.py` -- the uncertainty in the *centre* of these distributions, written
-  to [`position_uncertainty.md`](position_uncertainty.md): mean / median / 3-sigma-clipped mean with
-  their standard deviations and standard errors, for (1) every detection's dRA/dDec, (2) the
-  ephemeris-vs-tracklet separation per numbered object per night, and (3) that separation aggregated
-  over each object's nights (one value per object). Note that the 20,030 "objects" above are
-  object-nights; they are 12,613 distinct numbered objects.
+  to [`position_uncertainty.md`](position_uncertainty.md) (plots: `position_uncertainty_offsets.png`):
+  mean / median / 3-sigma-clipped mean with their standard deviations and standard errors, for (1)
+  every detection's dRA/dDec, (2) the signed dRA/dDec between each numbered object's ephemeris and the
+  closest matching result's tracklet, per object per night, and (3) the same aggregated (median) over
+  each object's nights, one value per object. The separation (a magnitude, so its mean is not a
+  centre) is summarized by its median and 68%/95% containment radii. Note that the 20,030 "objects"
+  above are object-nights; they are 12,613 distinct numbered objects.

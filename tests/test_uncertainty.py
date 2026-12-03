@@ -8,7 +8,11 @@ from deep_asteroids.crossmatch.uncertainty import (
     ResidualRow,
     bin_residuals_by_magnitude,
     median_mag_by_object,
+    nightly_offsets,
+    per_object,
+    percentiles,
     position_residuals,
+    summarize,
     time_offset_scan,
     write_residuals_csv,
     write_time_offset_csv,
@@ -160,3 +164,59 @@ def test_write_time_offset_csv_round_trips(session, tmp_path):
     lines = out.read_text().splitlines()
     assert lines[0] == "offset_seconds,n,median_dra_arcsec,std_dra_arcsec,median_ddec_arcsec,std_ddec_arcsec"
     assert len(lines) == 1 + len(rows)
+
+
+def test_nightly_offsets_are_signed_result_minus_ephemeris_and_match_the_crossmatch_separation(session):
+    _result, known = _setup(session, [0.0] * h.N_EXPOSURES, east=0.6, north=-0.8)  # result 0.6" E, 0.8" S of the object
+    (row,) = nightly_offsets(session)
+    assert row.known_tracklet_id == known.id and row.permid == "12345"
+    assert row.mean_dra_arcsec == pytest.approx(0.6, abs=1e-3)
+    assert row.mean_ddec_arcsec == pytest.approx(-0.8, abs=1e-3)
+    # the tracklets are parallel, so the offset is constant and its magnitude is the crossmatch's separation
+    assert np.hypot(row.mean_dra_arcsec, row.mean_ddec_arcsec) == pytest.approx(row.mean_sep_arcsec, abs=1e-3)
+
+
+def test_nightly_offsets_keep_only_the_closest_result_per_object_night(session):
+    h.add_definition(session, "run")
+    near = h.offset(*h.BASE, 0.2, 0.0)
+    far = h.offset(*h.BASE, 1.0, 0.0)
+    near_result, far_result = h.add_run(session, "run", [{"ra": near[0], "dec": near[1], **V},
+                                                         {"ra": far[0], "dec": far[1], **V}])
+    h.add_known(session, "mpc_linked", *h.BASE, V["vra"], V["vdec"], permid="12345")
+    crossmatch_results(session)
+    (row,) = nightly_offsets(session)
+    assert row.result_id == near_result.id
+    assert row.mean_dra_arcsec == pytest.approx(0.2, abs=1e-3)
+
+
+def test_nightly_offsets_exclude_unnumbered_objects_and_far_matches(session):
+    _setup(session, [0.0] * h.N_EXPOSURES, east=10.0)
+    assert nightly_offsets(session) == []
+
+
+def test_per_object_groups_nights_by_permid(session):
+    _setup(session, [0.0] * h.N_EXPOSURES, east=0.3)
+    rows = nightly_offsets(session)
+    assert per_object(rows, "mean_dra_arcsec") == {"12345": [pytest.approx(0.3, abs=1e-3)]}
+
+
+def test_summarize_clips_outliers_out_of_the_clipped_mean_only():
+    rng = np.random.default_rng(1)
+    v = np.concatenate([rng.normal(1.0, 0.1, 2000), [50.0]])
+    s = summarize(v, n_boot=50)
+    assert s["n"] == 2001 and 1 <= s["n_clipped"] <= 15  # the outlier, plus a few genuine tail points
+    assert s["mean"] > 1.01  # dragged by the outlier
+    assert s["clipped_mean"] == pytest.approx(1.0, abs=0.01)
+    assert s["median"] == pytest.approx(1.0, abs=0.01)
+    assert s["se_clipped_mean"] == pytest.approx(0.1 / np.sqrt(2000), rel=0.1)
+    assert s["se_median"] == pytest.approx(1.2533 * 0.1 / np.sqrt(2000), rel=0.3)
+
+
+def test_percentiles_of_a_rayleigh_distribution_follow_its_scale():
+    rng = np.random.default_rng(2)
+    sep = np.hypot(rng.normal(0, 0.1, 20000), rng.normal(0, 0.1, 20000))
+    pc = percentiles(sep, n_boot=30)
+    assert pc[50.0][0] == pytest.approx(1.1774 * 0.1, rel=0.03)
+    assert pc[68.27][0] == pytest.approx(1.5096 * 0.1, rel=0.03)
+    assert pc[95.0][0] == pytest.approx(2.4477 * 0.1, rel=0.03)
+    assert all(se > 0 for _, se in pc.values())

@@ -234,28 +234,76 @@ def write_residuals_csv(rows, out):
 
 
 @dataclass
-class NightlySeparationRow:
-    """One numbered known object on one night: how far its ephemeris tracklet is from the closest
-    matching result's tracklet, over the search's exposure times (the stored ``crossmatch`` row)."""
+class NightlyOffsetRow:
+    """One numbered known object on one night, against the closest matching result's tracklet.
+
+    ``mean_dra_arcsec``/``mean_ddec_arcsec`` are the *signed* offset (result - ephemeris, the
+    same convention as ``ResidualRow``'s observed - predicted; dRA scaled by cos dec) averaged over
+    the search's exposure times, so they are centred on the systematic offset. ``mean_sep_arcsec``
+    is the stored crossmatch's mean great-circle separation over the same times: a magnitude, never
+    negative (a scale, not a centre)."""
     known_tracklet_id: int
     result_id: int
     night: int
     permid: str
     n_times: int
-    mean_sep_arcsec: float  # mean over the exposure times of the great-circle separation
-    total_sep_arcsec: float  # the same separations summed (= n_times * mean)
+    mean_dra_arcsec: float
+    mean_ddec_arcsec: float
+    mean_sep_arcsec: float
 
 
-def nightly_separations(session, nights=None, run_ids=None, match_radius_arcsec=DEFAULT_MATCH_RADIUS_ARCSEC,
-                        band=Ellipsis):
-    """``NightlySeparationRow``s, one per numbered known tracklet (an object on a night), taken from
-    its closest crossmatch candidate within ``match_radius_arcsec`` -- the same object often matches
+def _tracklet_offsets(session, best):
+    """``{result_id: (mean dRA, mean dDec)}`` (arcsec) for ``best``'s ``(result_id, kt_id)`` pairs: the
+    result's tracklet minus the known tracklet, both evaluated at the result's search's exposure times
+    exactly as the crossmatch did (``match.crossmatch_results``), averaged over those times."""
+    from find_asteroids.models import Tracklet
+
+    from deep_asteroids.crossmatch.geometry import exposure_times_tai, positions
+    from deep_asteroids.database.search import SearchDefinitionExposure
+
+    known = {k.id: k for k in session.scalars(
+        select(KnownTracklet).where(KnownTracklet.id.in_([kt for _r, kt in best])))}
+    result_ids = [r for r, _kt in best]
+    tracklets, run_of = {}, {}
+    for chunk in range(0, len(result_ids), 500):
+        ids = result_ids[chunk:chunk + 500]
+        for row in session.execute(select(Tracklet.result_id, Tracklet.ra_0, Tracklet.dec_0, Tracklet.vra, Tracklet.vdec)
+                                   .where(Tracklet.result_id.in_(ids))):
+            tracklets[row.result_id] = row
+        for row in session.execute(select(Result.id, Search.run_id).join(Search, Search.id == Result.search_id)
+                                   .where(Result.id.in_(ids))):
+            run_of[row.id] = row.run_id
+    times_by_run = {}
+    for run_id in set(run_of.values()):
+        mids = session.scalars(
+            select(SearchDefinitionExposure.midpoint_mjd).join(
+                SearchDefinition, SearchDefinition.id == SearchDefinitionExposure.search_definition_id)
+            .where(SearchDefinition.run_id == run_id).distinct()).all()
+        times_by_run[run_id] = exposure_times_tai(mids)
+    out = {}
+    for result_id, kt_id in best:
+        t, k = tracklets.get(result_id), known[kt_id]
+        if t is None:
+            continue
+        times = times_by_run[run_of[result_id]]
+        r_ra, r_dec = positions([t.ra_0], [t.dec_0], [t.vra], [t.vdec], times)
+        k_ra, k_dec = positions([k.ra_epoch - k.vra * k.epoch], [k.dec_epoch - k.vdec * k.epoch], [k.vra], [k.vdec], times)
+        dra = wrap180(r_ra - k_ra) * np.cos(np.radians(k_dec)) * 3600.0
+        ddec = (r_dec - k_dec) * 3600.0
+        out[result_id] = (float(dra.mean()), float(ddec.mean()))
+    return out
+
+
+def nightly_offsets(session, nights=None, run_ids=None, match_radius_arcsec=DEFAULT_MATCH_RADIUS_ARCSEC,
+                    band=Ellipsis):
+    """``NightlyOffsetRow``s, one per numbered known tracklet (an object on a night), taken from its
+    closest crossmatch candidate within ``match_radius_arcsec`` -- the same object often matches
     several results (redetections across CCDs/search cells), which must not count as independent
-    measurements."""
+    measurements. The signed dRA/dDec are recomputed from the two tracklets (the crossmatch table
+    stores only separations)."""
     q = (
         select(CrossmatchCandidate.known_tracklet_id, CrossmatchCandidate.result_id, KnownTracklet.night,
-               KnownTracklet.permid, CrossmatchCandidate.n_times, CrossmatchCandidate.mean_sep_arcsec,
-               CrossmatchCandidate.total_sep_arcsec)
+               KnownTracklet.permid, CrossmatchCandidate.n_times, CrossmatchCandidate.mean_sep_arcsec)
         .join(KnownTracklet, KnownTracklet.id == CrossmatchCandidate.known_tracklet_id)
         .where(KnownTracklet.permid.is_not(None), CrossmatchCandidate.mean_sep_arcsec < match_radius_arcsec)
     )
@@ -272,17 +320,30 @@ def nightly_separations(session, nights=None, run_ids=None, match_radius_arcsec=
     for row in session.execute(q):
         if row.known_tracklet_id not in best or row.mean_sep_arcsec < best[row.known_tracklet_id].mean_sep_arcsec:
             best[row.known_tracklet_id] = row
-    return [NightlySeparationRow(r.known_tracklet_id, r.result_id, r.night, r.permid, r.n_times,
-                                 r.mean_sep_arcsec, r.total_sep_arcsec)
-            for r in sorted(best.values(), key=lambda r: (r.night, r.known_tracklet_id))]
+    rows = sorted(best.values(), key=lambda r: (r.night, r.known_tracklet_id))
+    offsets = _tracklet_offsets(session, [(r.result_id, r.known_tracklet_id) for r in rows])
+    return [NightlyOffsetRow(r.known_tracklet_id, r.result_id, r.night, r.permid, r.n_times,
+                             *offsets[r.result_id], r.mean_sep_arcsec)
+            for r in rows if r.result_id in offsets]
 
 
-def per_object_separations(rows):
-    """``{permid: [mean_sep_arcsec per night]}`` from ``nightly_separations``' rows."""
+def per_object(rows, attr):
+    """``{permid: [attr per night]}`` from ``nightly_offsets``' rows."""
     by_object = {}
     for r in rows:
-        by_object.setdefault(r.permid, []).append(r.mean_sep_arcsec)
+        by_object.setdefault(r.permid, []).append(getattr(r, attr))
     return by_object
+
+
+def percentiles(values, qs=(50.0, 68.27, 95.0), n_boot=200, seed=0):
+    """``{q: (percentile, bootstrap standard error)}`` of ``values`` -- the natural summary of a
+    magnitude such as a separation, whose mean is not a centre (the containment radii of a Rayleigh
+    distribution of scale sigma are 1.18 sigma at 50%, 1.51 sigma at 68.27%, 2.45 sigma at 95%)."""
+    v = np.asarray(values, dtype=float)
+    v = v[np.isfinite(v)]
+    rng = np.random.default_rng(seed)
+    boot = np.array([np.percentile(rng.choice(v, size=len(v), replace=True), qs) for _ in range(n_boot)])
+    return {q: (float(np.percentile(v, q)), float(boot[:, i].std(ddof=1))) for i, q in enumerate(qs)}
 
 
 def summarize(values, clip_sigma=3.0, max_iter=10, n_boot=200, seed=0):
