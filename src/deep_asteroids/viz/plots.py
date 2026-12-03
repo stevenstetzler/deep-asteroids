@@ -206,6 +206,33 @@ def plot_position_residuals_hist(rows, path, range_arcsec=2.0, bin_width_arcsec=
     return _save(fig, path)
 
 
+def plot_separation_hists(panels, path, bins=60):
+    """One histogram per ``(title, values)`` of ``panels`` (#46's separation measurements: per
+    object-night mean and total separation, per-object median over nights), each with its median
+    and sigma-clipped mean (``uncertainty.summarize``) marked. The x-range stops at the 99.5th
+    percentile so the long tail doesn't squash the peak; the title still reports every value's stats."""
+    from deep_asteroids.crossmatch.uncertainty import summarize
+
+    plt = _plt()
+    if not panels:
+        raise ValueError("no separations to plot")
+    fig, axes = plt.subplots(1, len(panels), figsize=(5.5 * len(panels), 4.5), squeeze=False)
+    for ax, (title, values) in zip(axes[0], panels):
+        v = np.asarray(values, dtype=float)
+        stats = summarize(v, n_boot=20)
+        hi = float(np.percentile(v, 99.5))
+        ax.hist(v[v <= hi], bins=np.linspace(0.0, hi, bins + 1), color="tab:blue", alpha=0.8)
+        ax.axvline(stats["median"], color="k", ls="--", lw=1, label=f"median {stats['median']:.3f}\"")
+        ax.axvline(stats["clipped_mean"], color="tab:red", ls=":", lw=1.5, label=f"clipped mean {stats['clipped_mean']:.3f}\"")
+        ax.set_xlabel("separation (arcsec)")
+        ax.set_title(f"{title}\nmean {stats['mean']:.3f}\", std {stats['std']:.3f}\" (n={len(v):,})", fontsize=10)
+        ax.legend()
+        ax.grid(alpha=0.25)
+    axes[0][0].set_ylabel("count")
+    fig.suptitle("separation between numbered known objects' ephemeris and matched tracklets (x-axis cut at the 99.5th percentile)")
+    return _save(fig, path)
+
+
 def _density_contours(ax, x, y, bins=60, levels=(0.5, 0.8, 0.95), color="black"):
     """Contours enclosing ``levels`` fractions of the points (corner-plot style): a 2D histogram,
     lightly Gaussian-smoothed so the contours aren't bin-edge-jagged, contoured at the density

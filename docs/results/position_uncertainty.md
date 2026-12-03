@@ -28,3 +28,5 @@ Measurement 2 aggregated over each object's nights: one number per numbered obje
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | median over nights | 12,622 | 0.10757 | 0.07767 | 0.07963 | 0.12729 | 0.03825 | 0.00113 | 0.00049 | 0.00036 |
 | mean over nights | 12,622 | 0.11115 | 0.07821 | 0.07964 | 0.13275 | 0.03826 | 0.00118 | 0.00052 | 0.00036 |
+
+![separation distributions](position_uncertainty_separations.png)

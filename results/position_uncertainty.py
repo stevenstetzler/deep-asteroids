@@ -17,9 +17,11 @@ and the standard error of the centre (``uncertainty.summarize``), written to a m
 Usage (compute node; reads the full-survey database, read-only):
 
     DEEP_ASTEROIDS_DB=sqlite:////path/to/deep_asteroids_full_survey.sqlite \
-        python results/position_uncertainty.py --band VR --out docs/results/position_uncertainty.md
+        python results/position_uncertainty.py --band VR --out docs/results/position_uncertainty.md \
+        --out-hist docs/results/position_uncertainty_separations.png
 """
 import argparse
+from pathlib import Path
 
 import numpy as np
 from sqlalchemy.orm import Session
@@ -50,6 +52,7 @@ def row(label, values, clip_sigma, signed):
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--out", required=True, help="Markdown file to write")
+    p.add_argument("--out-hist", help="PNG: histograms of the separation distributions (measurements 2 and 3)")
     p.add_argument("--match-radius-arcsec", type=float, default=DEFAULT_MATCH_RADIUS_ARCSEC)
     p.add_argument("--detection-radius-arcsec", type=float, default=DEFAULT_DETECTION_RADIUS_ARCSEC)
     p.add_argument("--clip-sigma", type=float, default=3.0, help="Sigma-clip threshold for the clipped mean")
@@ -70,6 +73,15 @@ def main(argv=None):
         raise SystemExit("no detections of numbered known objects matched (is the crossmatch done?)")
     by_object = per_object_separations(nightly)
     c = args.clip_sigma
+    if args.out_hist:
+        from deep_asteroids.viz.plots import plot_separation_hists
+
+        plot_separation_hists([
+            ("per object-night: mean separation", [r.mean_sep_arcsec for r in nightly]),
+            ("per object-night: total separation (sum over exposures)", [r.total_sep_arcsec for r in nightly]),
+            ("per object: median over nights", [np.median(v) for v in by_object.values()]),
+        ], args.out_hist)
+        print(f"wrote {args.out_hist}")
     lines = [
         "# Uncertainty in the centre of the positional agreement (#46)",
         "",
@@ -113,6 +125,8 @@ def main(argv=None):
         row("mean over nights", [np.mean(v) for v in by_object.values()], c, False),
         "",
     ]
+    if args.out_hist and Path(args.out_hist).parent == Path(args.out).parent:
+        lines += [f"![separation distributions]({Path(args.out_hist).name})", ""]
     with open(args.out, "w") as f:
         f.write("\n".join(lines))
     print("\n".join(lines))
