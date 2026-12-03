@@ -231,3 +231,84 @@ def write_residuals_csv(rows, out):
         for r in rows:
             writer.writerow([r.known_tracklet_id, r.result_id, r.night, r.permid, r.time, r.mag, r.dra_arcsec, r.ddec_arcsec])
     return out
+
+
+@dataclass
+class NightlySeparationRow:
+    """One numbered known object on one night: how far its ephemeris tracklet is from the closest
+    matching result's tracklet, over the search's exposure times (the stored ``crossmatch`` row)."""
+    known_tracklet_id: int
+    result_id: int
+    night: int
+    permid: str
+    n_times: int
+    mean_sep_arcsec: float  # mean over the exposure times of the great-circle separation
+    total_sep_arcsec: float  # the same separations summed (= n_times * mean)
+
+
+def nightly_separations(session, nights=None, run_ids=None, match_radius_arcsec=DEFAULT_MATCH_RADIUS_ARCSEC,
+                        band=Ellipsis):
+    """``NightlySeparationRow``s, one per numbered known tracklet (an object on a night), taken from
+    its closest crossmatch candidate within ``match_radius_arcsec`` -- the same object often matches
+    several results (redetections across CCDs/search cells), which must not count as independent
+    measurements."""
+    q = (
+        select(CrossmatchCandidate.known_tracklet_id, CrossmatchCandidate.result_id, KnownTracklet.night,
+               KnownTracklet.permid, CrossmatchCandidate.n_times, CrossmatchCandidate.mean_sep_arcsec,
+               CrossmatchCandidate.total_sep_arcsec)
+        .join(KnownTracklet, KnownTracklet.id == CrossmatchCandidate.known_tracklet_id)
+        .where(KnownTracklet.permid.is_not(None), CrossmatchCandidate.mean_sep_arcsec < match_radius_arcsec)
+    )
+    if nights:
+        q = q.where(KnownTracklet.night.in_(list(nights)))
+    if run_ids or band is not Ellipsis:
+        sub = select(Result.id).join(Search, Search.id == Result.search_id)
+        if run_ids:
+            sub = sub.where(Search.run_id.in_(list(run_ids)))
+        if band is not Ellipsis:
+            sub = sub.join(SearchDefinition, SearchDefinition.run_id == Search.run_id).where(band_clause(band))
+        q = q.where(CrossmatchCandidate.result_id.in_(sub))
+    best = {}
+    for row in session.execute(q):
+        if row.known_tracklet_id not in best or row.mean_sep_arcsec < best[row.known_tracklet_id].mean_sep_arcsec:
+            best[row.known_tracklet_id] = row
+    return [NightlySeparationRow(r.known_tracklet_id, r.result_id, r.night, r.permid, r.n_times,
+                                 r.mean_sep_arcsec, r.total_sep_arcsec)
+            for r in sorted(best.values(), key=lambda r: (r.night, r.known_tracklet_id))]
+
+
+def per_object_separations(rows):
+    """``{permid: [mean_sep_arcsec per night]}`` from ``nightly_separations``' rows."""
+    by_object = {}
+    for r in rows:
+        by_object.setdefault(r.permid, []).append(r.mean_sep_arcsec)
+    return by_object
+
+
+def summarize(values, clip_sigma=3.0, max_iter=10, n_boot=200, seed=0):
+    """Centre and spread of ``values``: mean, median, sigma-clipped mean (iteratively dropping points
+    further than ``clip_sigma`` standard deviations from the running mean, the clip's own std),
+    the standard deviation of each (plain, and clipped), and the standard error of the mean
+    (``std / sqrt(n)``), of the clipped mean (``clipped std / sqrt(n kept)``) and of the median
+    (bootstrap standard deviation over ``n_boot`` resamples). The errors treat points as independent."""
+    v = np.asarray(values, dtype=float)
+    v = v[np.isfinite(v)]
+    n = len(v)
+    if n == 0:
+        return {k: float("nan") for k in ("n", "mean", "median", "clipped_mean", "std", "clipped_std", "n_clipped",
+                                           "se_mean", "se_median", "se_clipped_mean")}
+    kept = v
+    for _ in range(max_iter):
+        m, s = kept.mean(), kept.std()
+        new = v[np.abs(v - m) <= clip_sigma * s] if s > 0 else v
+        if len(new) == len(kept):
+            break
+        kept = new
+    std = float(v.std(ddof=1)) if n > 1 else float("nan")
+    cstd = float(kept.std(ddof=1)) if len(kept) > 1 else float("nan")
+    rng = np.random.default_rng(seed)
+    boot = np.array([np.median(rng.choice(v, size=n, replace=True)) for _ in range(n_boot)]) if n > 1 else np.array([np.nan])
+    return {"n": n, "mean": float(v.mean()), "median": float(np.median(v)), "clipped_mean": float(kept.mean()),
+            "std": std, "clipped_std": cstd, "n_clipped": n - len(kept),
+            "se_mean": std / np.sqrt(n), "se_median": float(boot.std(ddof=1)) if n > 1 else float("nan"),
+            "se_clipped_mean": cstd / np.sqrt(len(kept))}
