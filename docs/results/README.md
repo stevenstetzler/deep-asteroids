@@ -97,9 +97,127 @@ as a diagnostic; it is no longer the cut.
   objects vs. magnitude (24,843 findable, 9,020 recovered overall; the legacy
   searches give 24,845 and 9,022). A band is recovered only by its own results
   (`--band VR`), not by a legacy match.
+- **`position_residuals.png`** -- histograms of dRA/dDec (observed -
+  predicted, arcsec) for the 1,374,671 detections of the 20,030 numbered
+  known objects (permid set) a result matched within 2" (#46): both are
+  tightly centred on zero (median -0.016"/-0.031", std 0.145"/0.136"),
+  confirming find-asteroids' detections, deep-db's exposure midpoints and
+  the known-object fits all agree at the ~0.1-0.2" level.
+- **`position_residuals_vs_mag.png`** -- the same per-detection dRA/dDec
+  against the object's own median magnitude (over its detections within
+  1"), shown as 50/80/95% density contours over the individual
+  detections (faint, underneath), with each 0.5-mag bin's median and
+  +-1/2/3 robust (MAD) sigma overlaid (bins under 20 detections
+  dropped): the scatter widens steadily fainter than ~mag 18, as
+  expected for shot-noise-limited centroiding, and stays essentially
+  flat and tight (well under 0.25") brightward of it.
+- **`timing_uncertainty/{mpchecker,synthetic}/timing_uncertainty.png`** -- median dRA (C0)/dDec (C1)
+  against a timing offset applied to the known objects' evaluation time, scanned over [-5, +5]s in 0.1s
+  steps with a line at 0 arcsec (`results/timing_uncertainty.py`); see "Timing uncertainty" below.
 
 Produced from `/gscratch/dirac/stevengs/claude/deep_asteroids_full_survey.sqlite`
 via `deep-asteroids plot sigma-v/residuals/magnitudes/completeness --band VR` and
 `deep-asteroids summary --band VR` (`--band none` for the legacy column; defaults: 2" submitted/synthetic/known
 radius, sigma_v < 0.00025 deg/day, authoritative objects only), after `statistics`, `crossmatch` and
 `dedup --force` were run once per band.
+
+The two position/timing-uncertainty plots (#46) are produced by standalone scripts instead (see
+"Positional and timing uncertainty against numbered known objects" below):
+
+```bash
+DEEP_ASTEROIDS_DB=sqlite:////gscratch/dirac/stevengs/claude/deep_asteroids_full_survey.sqlite python \
+  results/astrometric_uncertainty.py --band VR --out-hist docs/results/position_residuals.png \
+  --out-vs-mag docs/results/position_residuals_vs_mag.png
+DEEP_ASTEROIDS_DB=sqlite:////gscratch/dirac/stevengs/claude/deep_asteroids_full_survey.sqlite python \
+  results/timing_uncertainty.py --band VR --source mpchecker   # and --source synthetic
+```
+
+## Positional and timing uncertainty against numbered known objects (#46)
+
+Two scripts, run from a compute node against the full-survey database (read-only; see each script's
+docstring for its arguments):
+
+- `results/astrometric_uncertainty.py` -- numbered objects (`permid` set) a result matched within
+  2", compared against that result's own gathered detections within 1" of the object's predicted
+  position, as dRA/dDec residuals (observed - predicted). Writes a per-detection CSV and the
+  `position_residuals*.png` plots above. NOTE: those plots predate the `--source` split and pool the
+  mpchecker ephemerides with the fits to submitted observations (1,374,671 detections); regenerate them
+  with the default `--source mpchecker` for the real objects alone (see "Position uncertainty by source").
+  `--timing-offset-seconds` applies a one-off shift to the known tracklet's evaluation time before
+  comparing, for a quick check; the next script scans a whole grid of them.
+- `results/timing_uncertainty.py` -- the same comparison, redone at a grid of timing offsets
+  (default [-5, +5]s, 0.1s steps -- 101 points) applied to the known tracklet's evaluation time, for one
+  `--source` at a time. The crossmatch pairs and their gathered detections are fetched once and reused
+  across every grid point. Writes `timing_uncertainty/<source>/` (plot, CSV, `summary.md`) and the
+  procedure, linked to the code, in [`timing_uncertainty/README.md`](timing_uncertainty/README.md).
+- `results/position_uncertainty.py` -- the uncertainty in the *centre* of these distributions, for
+  one source of known tracklets at a time (`--source`): mean / median / 3-sigma-clipped mean with their
+  standard deviations and standard errors, for (1) every detection's dRA/dDec, (2) the signed dRA/dDec
+  between each object's ephemeris and the closest matching result's tracklet, per object per night, and
+  (3) the same aggregated (median) over each object's nights, one value per object. The separation (a
+  magnitude, so its mean is not a centre) is summarized by its median and 68%/95% containment radii.
+  See "Position uncertainty by source" below. `astrometric_uncertainty.py` and `timing_uncertainty.py`
+  take the same `--source`.
+
+### Position uncertainty by source
+
+The real objects are the numbered objects' **mpchecker ephemerides** (the default `--source mpchecker`).
+Fits to their *submitted MPC observations* (`mpc_linked`) are measured astrometry, not an ephemeris, so
+they are analysed separately, and the **synthetic** objects' own ephemerides (the injected truth,
+`primary` components only) are the cross-check. Result - ephemeris, arcsec, VR searches; clipped mean
++- its standard error unless noted. Each source has its own directory with a `summary.md` (tables, the
+procedure with links to the code) and plots -- the dRA/dDec and separation histograms of each measurement
+separately (`{detections,object_night,object}_{offsets,separation}.png`) and an `overview.png` of all nine:
+[`position_uncertainty/mpchecker/`](position_uncertainty/mpchecker/summary.md),
+[`position_uncertainty/mpc/`](position_uncertainty/mpc/summary.md) (`mpc_linked`) and
+[`position_uncertainty/synthetic/`](position_uncertainty/synthetic/summary.md).
+Each directory also has a `position_uncertainty.ipynb` that loads the crossmatched detections from the database, bins
+them by night and object, and reproduces that directory's plots and tables (written by
+`results/make_position_uncertainty_notebooks.py`; run on a compute node):
+
+| | mpchecker (real) | mpc_linked | synthetic (truth) |
+|---|---:|---:|---:|
+| detections (1) | 1,006,896 | 367,775 | 843,697 |
+| per detection dRA / dDec, median | -0.0197 / -0.0267 | -0.0036 / -0.0451 | +0.0015 / +0.0001 |
+| object-nights (2) | 14,666 | 5,383 | 11,773 |
+| per object-night dRA | -0.0162 +- 0.0004 | +0.0017 +- 0.0009 | +0.0041 +- 0.0003 |
+| per object-night dDec | -0.0386 +- 0.0004 | -0.0575 +- 0.0006 | -0.0060 +- 0.0003 |
+| per object-night clipped std (dRA / dDec) | 0.049 / 0.045 | 0.060 / 0.040 | 0.031 / 0.028 |
+| per object-night separation: median / 68% / 95% | 0.075 / 0.101 / 0.253 | 0.101 / 0.144 / 1.170 | 0.048 / 0.077 / 0.285 |
+| objects (3) | 12,605 | 3,898 | 10,190 |
+| per object separation: median / 68% / 95% | 0.075 / 0.100 / 0.238 | 0.093 / 0.118 / 0.695 | 0.047 / 0.075 / 0.265 |
+
+- Against the synthetic truth the pipeline is unbiased: the per-detection centre is +0.0015"/+0.0001" and
+  the per-object-night centre is within 0.006" of zero. The synthetic spread is the floor set by the
+  search's own tracklet fits.
+- The real objects are **not** centred on zero: about -0.016" in RA and -0.039" in Dec (many times the
+  standard error), present at the detection level too. The synthetics show nothing like it, so it is
+  specific to real objects, and `mpc_linked` has the same sign in Dec (-0.057").
+- The real objects' scatter is also wider than the synthetics' (median separation 0.075" vs 0.048"), so
+  the ephemeris/observation error, not the search, dominates the real-object spread.
+- Synthetics are injected through the same WCS and exposure times as the searched images, so a
+  WCS/astrometric-frame offset or a timing error in the real ephemerides would show up in real objects
+  and not in synthetics. This analysis does not by itself say which; the timing scan below tests the
+  timing part.
+
+### Timing uncertainty
+
+Detection-level median residuals as the time the known tracklet is evaluated at is shifted by -5 to +5 s
+([`mpchecker`](timing_uncertainty/mpchecker/summary.md), [`synthetic`](timing_uncertainty/synthetic/summary.md);
+procedure in [`timing_uncertainty/README.md`](timing_uncertainty/README.md)). A line fit to each axis's
+median-vs-offset curve gives the uniform shift that would zero it:
+
+| | slope (arcsec/s) | median at 0 s (arcsec) | shift that zeroes it (s) |
+|---|---:|---:|---:|
+| mpchecker dRA | +0.0071 | -0.0197 | +2.78 |
+| mpchecker dDec | +0.0009 | -0.0267 | +29.9 |
+| synthetic dRA | +0.0050 | +0.0014 | -0.29 |
+| synthetic dDec | +0.0008 | +0.0001 | -0.15 |
+
+- The synthetics (the control) need essentially no shift in either axis, as they should.
+- For the real objects the two axes disagree: about +2.8 s would zero dRA, but dDec would need about +30 s,
+  far outside the scan (within +-5 s the dDec median moves by only ~0.004" of its -0.027"). A seconds-level
+  timing error in the ephemerides is also implausibly large. So a timing error does not explain the real
+  objects' dDec offset; it is more consistent with a position offset that does not scale with the object's
+  motion (e.g. an astrometric-frame offset), though this scan alone cannot establish that.
+
