@@ -170,7 +170,10 @@ procedure with links to the code) and plots -- the dRA/dDec and separation histo
 separately (`{detections,object_night,object}_{offsets,separation}.png`) and an `overview.png` of all nine:
 [`position_uncertainty/mpchecker/`](position_uncertainty/mpchecker/summary.md),
 [`position_uncertainty/mpc/`](position_uncertainty/mpc/summary.md) (`mpc_linked`) and
-[`position_uncertainty/synthetic/`](position_uncertainty/synthetic/summary.md):
+[`position_uncertainty/synthetic/`](position_uncertainty/synthetic/summary.md).
+Each directory also has a `position_uncertainty.ipynb` that loads the crossmatched detections from the database, bins
+them by night and object, and reproduces that directory's plots and tables (written by
+`results/make_position_uncertainty_notebooks.py`; run on a compute node):
 
 | | mpchecker (real) | mpc_linked | synthetic (truth) |
 |---|---:|---:|---:|
