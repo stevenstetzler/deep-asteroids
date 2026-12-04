@@ -242,6 +242,21 @@ def time_offset_scan(session, offsets_seconds, nights=None, run_ids=None,
     return out
 
 
+def zero_crossing(offsets_seconds, medians_arcsec):
+    """``(slope, value_at_0, zero_offset)`` of the least-squares line through a time-offset scan's median
+    residuals: the slope in arcsec/s, the fitted residual at zero offset (arcsec), and the uniform time shift,
+    in seconds, at which the fitted median residual would be zero (NaN for a flat line, |slope| < 1e-12 arcsec/s). A residual that a
+    timing error explains has the same ``zero_offset`` in dRA and dDec."""
+    x = np.asarray(offsets_seconds, dtype=float)
+    y = np.asarray(medians_arcsec, dtype=float)
+    ok = np.isfinite(x) & np.isfinite(y)
+    if ok.sum() < 2:
+        return float("nan"), float("nan"), float("nan")
+    slope, intercept = np.polyfit(x[ok], y[ok], 1)
+    flat = abs(slope) < 1e-12  # arcsec/s; a numerically flat curve has no crossing
+    return float(slope), float(intercept), float("nan") if flat else float(-intercept / slope)
+
+
 def write_time_offset_csv(rows, out):
     """Writes ``rows`` (``time_offset_scan``'s own return) to ``out`` as a CSV, one row per offset;
     returns ``out``."""

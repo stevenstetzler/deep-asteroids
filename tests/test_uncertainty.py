@@ -16,6 +16,7 @@ from deep_asteroids.crossmatch.uncertainty import (
     time_offset_scan,
     write_residuals_csv,
     write_time_offset_csv,
+    zero_crossing,
 )
 from deep_asteroids.database import create_db
 
@@ -250,3 +251,11 @@ def test_source_selects_which_known_tracklets_are_compared(session):
 def test_unknown_source_is_rejected(session):
     with pytest.raises(ValueError, match="source must be one of"):
         nightly_offsets(session, source="bogus")
+
+
+def test_zero_crossing_finds_the_shift_that_zeroes_a_linear_median_curve():
+    offsets = np.arange(-5.0, 5.01, 0.1)
+    slope, at_zero, zero = zero_crossing(offsets, -0.04 + 0.01 * offsets)  # a -0.04" offset, moving 0.01"/s
+    assert slope == pytest.approx(0.01) and at_zero == pytest.approx(-0.04) and zero == pytest.approx(4.0)
+    assert np.isnan(zero_crossing(offsets, np.full_like(offsets, 0.3))[2])  # flat: no crossing
+    assert np.isnan(zero_crossing([1.0], [0.2])[2])  # too few points

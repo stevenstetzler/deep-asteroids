@@ -301,7 +301,7 @@ def plot_position_residuals_vs_mag(rows, path, median_mag_by_object, bin_width=0
     return _save(fig, path)
 
 
-def plot_time_offset_scan(rows, path):
+def plot_time_offset_scan(rows, path, title=None):
     """Median dRA (C0)/dDec (C1) against the timing offset applied to the known tracklets'
     evaluation time (``uncertainty.time_offset_scan``, ``results/timing_uncertainty.py``, #46).
     The standard deviation is logged (``write_time_offset_csv``) but not plotted here."""
@@ -316,9 +316,10 @@ def plot_time_offset_scan(rows, path):
             ([r.median_ddec_arcsec for r in rows], "dDec", "C1")):
         ax.plot(offsets, values, color=color, label=label)
     ax.axvline(0.0, color="k", ls="--", lw=1)
+    ax.axhline(0.0, color="gray", lw=1)  # zero residual
     ax.set_xlabel("time offset applied to the known tracklet's evaluation time (s)")
     ax.set_ylabel("median residual (observed - predicted, arcsec)")
-    ax.set_title("positional residuals vs. a timing offset in the known objects' ephemerides")
+    ax.set_title(title or "positional residuals vs. a timing offset in the known objects' ephemerides")
     ax.legend()
     ax.grid(alpha=0.25)
     return _save(fig, path)
