@@ -24,6 +24,8 @@ import argparse
 from sqlalchemy.orm import Session
 
 from deep_asteroids.crossmatch.uncertainty import (
+    DEFAULT_SOURCE,
+    SOURCES,
     DEFAULT_DETECTION_RADIUS_ARCSEC,
     DEFAULT_MATCH_RADIUS_ARCSEC,
     median_mag_by_object,
@@ -41,6 +43,9 @@ def parse_args(argv=None):
     p.add_argument("--out-vs-mag", help="PNG: dRA/dDec against each object's median magnitude")
     p.add_argument("--timing-offset-seconds", type=float, default=0.0,
                    help="Shift the known tracklet's evaluation time by this many seconds before comparing")
+    p.add_argument("--source", choices=SOURCES, default=DEFAULT_SOURCE,
+                   help="Known tracklets to compare against: mpchecker ephemerides (default), mpc_linked (submitted "
+                        "observations) or synthetic (injected truth)")
     p.add_argument("--match-radius-arcsec", type=float, default=DEFAULT_MATCH_RADIUS_ARCSEC,
                    help="A result is matched to a numbered known object below this mean separation")
     p.add_argument("--detection-radius-arcsec", type=float, default=DEFAULT_DETECTION_RADIUS_ARCSEC,
@@ -62,7 +67,7 @@ def main(argv=None):
         rows = position_residuals(
             session, nights=args.night, run_ids=args.run_id, match_radius_arcsec=args.match_radius_arcsec,
             detection_radius_arcsec=args.detection_radius_arcsec, band=parse_band(args.band),
-            time_offset_seconds=args.timing_offset_seconds)
+            time_offset_seconds=args.timing_offset_seconds, source=args.source)
     if not rows:
         raise SystemExit("no detections of numbered known objects matched (is the crossmatch done?)")
     n_objects = len({r.known_tracklet_id for r in rows})

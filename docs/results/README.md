@@ -156,11 +156,48 @@ docstring for its arguments):
   crossmatch pairs and their gathered detections are fetched once and reused across every grid
   point, so the default scan still costs only about a minute and a half over the VR full-survey
   results, not 61x a single-offset run.
-- `results/position_uncertainty.py` -- the uncertainty in the *centre* of these distributions, written
-  to [`position_uncertainty.md`](position_uncertainty.md) (plots: `position_uncertainty_offsets.png`):
-  mean / median / 3-sigma-clipped mean with their standard deviations and standard errors, for (1)
-  every detection's dRA/dDec, (2) the signed dRA/dDec between each numbered object's ephemeris and the
-  closest matching result's tracklet, per object per night, and (3) the same aggregated (median) over
-  each object's nights, one value per object. The separation (a magnitude, so its mean is not a
-  centre) is summarized by its median and 68%/95% containment radii. Note that the 20,030 "objects"
-  above are object-nights; they are 12,613 distinct numbered objects.
+- `results/position_uncertainty.py` -- the uncertainty in the *centre* of these distributions, for
+  one source of known tracklets at a time (`--source`): mean / median / 3-sigma-clipped mean with their
+  standard deviations and standard errors, for (1) every detection's dRA/dDec, (2) the signed dRA/dDec
+  between each object's ephemeris and the closest matching result's tracklet, per object per night, and
+  (3) the same aggregated (median) over each object's nights, one value per object. The separation (a
+  magnitude, so its mean is not a centre) is summarized by its median and 68%/95% containment radii.
+  See "Position uncertainty by source" below. `astrometric_uncertainty.py` and `timing_uncertainty.py`
+  take the same `--source`.
+
+### Position uncertainty by source
+
+The real objects are the numbered objects' **mpchecker ephemerides** (the default `--source mpchecker`).
+Fits to their *submitted MPC observations* (`mpc_linked`) are measured astrometry, not an ephemeris, so
+they are analysed separately, and the **synthetic** objects' own ephemerides (the injected truth,
+`primary` components only) are the cross-check. Result - ephemeris, arcsec, VR searches; clipped mean
++- its standard error unless noted (full tables and plots per source:
+[`position_uncertainty.md`](position_uncertainty.md) (mpchecker),
+[`position_uncertainty_mpc_linked.md`](position_uncertainty_mpc_linked.md) and
+[`position_uncertainty_synthetic.md`](position_uncertainty_synthetic.md), each with its
+`*_offsets.png`):
+
+| | mpchecker (real) | mpc_linked | synthetic (truth) |
+|---|---:|---:|---:|
+| detections (1) | 1,006,896 | 367,775 | 843,697 |
+| per detection dRA / dDec, median | -0.0197 / -0.0267 | -0.0036 / -0.0451 | +0.0015 / +0.0001 |
+| object-nights (2) | 14,666 | 5,383 | 11,773 |
+| per object-night dRA | -0.0162 +- 0.0004 | +0.0017 +- 0.0009 | +0.0041 +- 0.0003 |
+| per object-night dDec | -0.0386 +- 0.0004 | -0.0575 +- 0.0006 | -0.0060 +- 0.0003 |
+| per object-night clipped std (dRA / dDec) | 0.049 / 0.045 | 0.060 / 0.040 | 0.031 / 0.028 |
+| per object-night separation: median / 68% / 95% | 0.075 / 0.101 / 0.253 | 0.101 / 0.144 / 1.170 | 0.048 / 0.077 / 0.285 |
+| objects (3) | 12,605 | 3,898 | 10,190 |
+| per object separation: median / 68% / 95% | 0.075 / 0.100 / 0.238 | 0.093 / 0.118 / 0.695 | 0.047 / 0.075 / 0.265 |
+
+- Against the synthetic truth the pipeline is unbiased: the per-detection centre is +0.0015"/+0.0001" and
+  the per-object-night centre is within 0.006" of zero. The synthetic spread is the floor set by the
+  search's own tracklet fits.
+- The real objects are **not** centred on zero: about -0.016" in RA and -0.039" in Dec (many times the
+  standard error), present at the detection level too. The synthetics show nothing like it, so it is
+  specific to real objects, and `mpc_linked` has the same sign in Dec (-0.057").
+- The real objects' scatter is also wider than the synthetics' (median separation 0.075" vs 0.048"), so
+  the ephemeris/observation error, not the search, dominates the real-object spread.
+- Synthetics are injected through the same WCS and exposure times as the searched images, so a
+  WCS/astrometric-frame offset or a timing error in the real ephemerides would show up in real objects
+  and not in synthetics. This analysis does not by itself say which; `timing_uncertainty.py` scans the
+  timing part.

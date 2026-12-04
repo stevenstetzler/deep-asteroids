@@ -8,7 +8,7 @@ and the standard error of the centre (``uncertainty.summarize``), written to a m
    detection radius of a matched numbered object's predicted position (`astrometric_uncertainty.py`'s
    own data). N = detections.
 2. **Per object-night**: the offset between the closest matching result's tracklet and the ephemeris
-   tracklet, averaged over the search's exposure times, one measurement per numbered object per night
+   tracklet, averaged over the search's exposure times, one measurement per object per night
    it was matched. N = object-nights. The *signed* dRA/dDec carry the centre (any systematic offset);
    the separation is a magnitude -- a scale, not a centre -- so it is summarized by its median and
    68%/95% containment radii (with bootstrap errors), not by a mean.
@@ -30,6 +30,8 @@ from sqlalchemy.orm import Session
 from deep_asteroids.crossmatch.uncertainty import (
     DEFAULT_DETECTION_RADIUS_ARCSEC,
     DEFAULT_MATCH_RADIUS_ARCSEC,
+    DEFAULT_SOURCE,
+    SOURCES,
     nightly_offsets,
     per_object,
     percentiles,
@@ -55,6 +57,10 @@ def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--out", required=True, help="Markdown file to write")
     p.add_argument("--out-hist", help="PNG: histograms of the per object-night and per-object offsets (measurements 2 and 3)")
+    p.add_argument("--source", choices=SOURCES, default=DEFAULT_SOURCE,
+                   help="Which known tracklets to compare against: 'mpchecker' (numbered real objects' ephemerides; "
+                        "default), 'mpc_linked' (fits to their submitted observations) or 'synthetic' (the injected "
+                        "objects' own ephemerides -- the truth; a cross-check)")
     p.add_argument("--match-radius-arcsec", type=float, default=DEFAULT_MATCH_RADIUS_ARCSEC)
     p.add_argument("--detection-radius-arcsec", type=float, default=DEFAULT_DETECTION_RADIUS_ARCSEC)
     p.add_argument("--clip-sigma", type=float, default=3.0, help="Sigma-clip threshold for the clipped mean")
@@ -64,6 +70,13 @@ def parse_args(argv=None):
     return p.parse_args(argv)
 
 
+DESCRIPTIONS = {
+    "mpchecker": "Numbered real objects' mpchecker ephemerides",
+    "mpc_linked": "Numbered real objects' fits to their submitted MPC observations (measured astrometry, not an ephemeris)",
+    "synthetic": "Synthetic objects' ephemerides (the injected truth; single objects, i.e. `primary` components)",
+}
+PLOT_LABELS = {"mpchecker": "mpchecker ephemerides", "mpc_linked": "submitted-observation fits (mpc_linked)",
+               "synthetic": "synthetic ephemerides"}
 SEP_HEADER = ("| quantity | N | mean | median | 68.27% radius | 95% radius | SE median | SE 68.27% | SE 95% |\n"
               "|---|---:|---:|---:|---:|---:|---:|---:|---:|")
 
@@ -78,7 +91,7 @@ def sep_row(label, values):
 
 def main(argv=None):
     args = parse_args(argv)
-    kw = dict(nights=args.night, run_ids=args.run_id, match_radius_arcsec=args.match_radius_arcsec,
+    kw = dict(source=args.source, nights=args.night, run_ids=args.run_id, match_radius_arcsec=args.match_radius_arcsec,
               band=parse_band(args.band))
     with Session(get_db()) as session:
         det = position_residuals(session, detection_radius_arcsec=args.detection_radius_arcsec, **kw)
@@ -95,18 +108,18 @@ def main(argv=None):
     if args.out_hist:
         from deep_asteroids.viz.plots import plot_offset_hists
 
-        plot_offset_hists([
+        plot_offset_hists(suptitle=f"offset between {PLOT_LABELS[args.source]} and matched tracklets (result - reference)", panels=[
             ("per object-night: dRA", night["dra"], True), ("per object-night: dDec", night["ddec"], True),
             ("per object-night: separation", night["sep"], False),
             ("per object (median over nights): dRA", obj["dra"], True),
             ("per object (median over nights): dDec", obj["ddec"], True),
             ("per object (median over nights): separation", obj["sep"], False),
-        ], args.out_hist)
+        ], path=args.out_hist)
         print(f"wrote {args.out_hist}")
     lines = [
         "# Uncertainty in the centre of the positional agreement (#46)",
         "",
-        f"Numbered known objects (`permid` set) matched by a result within {args.match_radius_arcsec:g}\", "
+        f"{DESCRIPTIONS[args.source]} matched by a result within {args.match_radius_arcsec:g}\", "
         f"band `{args.band if args.band is not None else 'all'}`. All values in arcsec. The clipped mean iteratively drops "
         f"points beyond {c:g} sigma of the running mean. SE mean = std / sqrt(N); SE median is the bootstrap "
         "standard deviation of the median (200 resamples); SE clipped mean = clipped std / sqrt(N kept). "
@@ -146,7 +159,7 @@ def main(argv=None):
         f"## 3. Per object (N = {len(obj['dra']):,} objects)",
         "",
         "Measurement 2 aggregated over each object's nights: the median over its nights, one number per "
-        f"numbered object. Objects have {np.median(n_nights):.0f} night(s) at the median (max {max(n_nights)}).",
+        f"object. Objects have {np.median(n_nights):.0f} night(s) at the median (max {max(n_nights)}).",
         "",
         HEADER,
         row("dRA", obj["dra"], c, True),

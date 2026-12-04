@@ -206,7 +206,7 @@ def plot_position_residuals_hist(rows, path, range_arcsec=2.0, bin_width_arcsec=
     return _save(fig, path)
 
 
-def plot_offset_hists(panels, path, ncols=3, bins=60):
+def plot_offset_hists(panels, path, ncols=3, bins=60, suptitle=None):
     """One histogram per ``(title, values, signed)`` of ``panels`` (#46's per-object-night and
     per-object measurements), laid out in ``ncols`` columns. A signed panel (dRA/dDec) marks the
     median and sigma-clipped mean (``uncertainty.summarize``); a separation panel (non-negative, a
@@ -242,7 +242,7 @@ def plot_offset_hists(panels, path, ncols=3, bins=60):
         ax.axis("off")
     for ax in axes[:, 0]:
         ax.set_ylabel("count")
-    fig.suptitle("offset between numbered known objects' ephemerides and matched tracklets (result - ephemeris)")
+    fig.suptitle(suptitle or "offset between numbered known objects' ephemerides and matched tracklets (result - ephemeris)")
     return _save(fig, path)
 
 

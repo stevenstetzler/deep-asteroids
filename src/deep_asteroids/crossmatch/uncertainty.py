@@ -14,10 +14,11 @@ photometry, carried through for the "residual vs. magnitude" plot, where the
 object's value is the median over its own kept detections (``results/#46``).
 """
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 import numpy as np
 from find_asteroids.models import Gathered, Result, Search
-from sqlalchemy import select
+from sqlalchemy import String, cast, func, select
 
 from deep_asteroids.database.crossmatch import CrossmatchCandidate
 from deep_asteroids.database.search import SearchDefinition, band_clause
@@ -28,38 +29,74 @@ DEFAULT_MATCH_RADIUS_ARCSEC = 2.0  # the submitted/known crossmatch radius (#42)
 DEFAULT_DETECTION_RADIUS_ARCSEC = 1.0
 
 
-@dataclass
-class ResidualRow:
-    known_tracklet_id: int
-    result_id: int
-    night: int
-    permid: str
-    time: float  # MJD TAI
-    mag: float  # the detection's own photometry; None if the catalog carried none
-    dra_arcsec: float  # (observed - predicted) RA, scaled by cos(dec)
-    ddec_arcsec: float  # (observed - predicted) Dec
+SOURCES = ("mpchecker", "mpc_linked", "synthetic")
+DEFAULT_SOURCE = "mpchecker"  # the real objects' ephemerides; the others are cross-checks
 
 
-def _pairs(session, nights, run_ids, match_radius_arcsec, band):
-    """``[(result_id, known_tracklet_id, night, permid, epoch, ra_epoch, dec_epoch, vra, vdec)]`` of
-    every crossmatch candidate within ``match_radius_arcsec`` whose known tracklet is numbered."""
+def _object_key():
+    """The object's identity: its ``permid`` for a real object, ``'<tno|asteroid>:<orbit_id>'`` for a synthetic one."""
+    return func.coalesce(KnownTracklet.permid, KnownTracklet.synthetic_source + ":" + cast(KnownTracklet.orbit_id, String))
+
+
+def _selection(source):
+    """The ``where`` clauses of a ``source``: ``mpchecker`` (the default) is the numbered real objects'
+    ephemerides; ``mpc_linked`` the fits to their submitted MPC observations (a different thing -- measured
+    astrometry, not an ephemeris -- so kept apart); ``synthetic`` the injected objects' own (single-object,
+    ``primary``) ephemerides, the truth, a cross-check for the real objects (the binary-derived
+    ``barycenter``/``photocenter``/``companion`` rows are excluded). Also filters on ``crossmatch.source``
+    (a copy of ``known_tracklet.source``), which lets SQLite range-scan ``ix_crossmatch_source_mean_sep``
+    instead of probing every candidate."""
+    if source in ("mpchecker", "mpc_linked"):
+        return [KnownTracklet.permid.is_not(None), KnownTracklet.source == source, CrossmatchCandidate.source == source]
+    if source == "synthetic":
+        return [KnownTracklet.source == "synthetic", KnownTracklet.component == "primary",
+                CrossmatchCandidate.source == "synthetic"]
+    raise ValueError(f"source must be one of {SOURCES}, not {source!r}")
+
+
+def _matched(session, columns, nights, run_ids, match_radius_arcsec, band, source):
+    """Rows of ``columns`` (the first must be ``CrossmatchCandidate.result_id``) of every crossmatch candidate
+    of ``source`` within ``match_radius_arcsec``, ordered by night then result. The run/band restriction is
+    applied here on the result ids rather than as an ``IN (subquery)``: SQLite plans that as one probe of
+    the crossmatch table per (known tracklet, selected result) pair, which takes minutes for a single night."""
     q = (
-        select(CrossmatchCandidate.result_id, KnownTracklet.id, KnownTracklet.night, KnownTracklet.permid,
-               KnownTracklet.epoch, KnownTracklet.ra_epoch, KnownTracklet.dec_epoch, KnownTracklet.vra,
-               KnownTracklet.vdec)
+        select(*columns).select_from(CrossmatchCandidate)
         .join(KnownTracklet, KnownTracklet.id == CrossmatchCandidate.known_tracklet_id)
-        .where(KnownTracklet.permid.is_not(None), CrossmatchCandidate.mean_sep_arcsec < match_radius_arcsec)
+        .where(*_selection(source), CrossmatchCandidate.mean_sep_arcsec < match_radius_arcsec)
     )
     if nights:
         q = q.where(KnownTracklet.night.in_(list(nights)))
+    rows = session.execute(q.order_by(KnownTracklet.night, CrossmatchCandidate.result_id)).all()
     if run_ids or band is not Ellipsis:
         sub = select(Result.id).join(Search, Search.id == Result.search_id)
         if run_ids:
             sub = sub.where(Search.run_id.in_(list(run_ids)))
         if band is not Ellipsis:
             sub = sub.join(SearchDefinition, SearchDefinition.run_id == Search.run_id).where(band_clause(band))
-        q = q.where(CrossmatchCandidate.result_id.in_(sub))
-    return session.execute(q.order_by(KnownTracklet.night, CrossmatchCandidate.result_id)).all()
+        keep = set(session.scalars(sub))
+        rows = [r for r in rows if r[0] in keep]
+    return rows
+
+
+@dataclass
+class ResidualRow:
+    known_tracklet_id: int
+    result_id: int
+    night: int
+    permid: str  # object identity: permid, or '<tno|asteroid>:<orbit_id>' for a synthetic object
+    time: float  # MJD TAI
+    mag: float  # the detection's own photometry; None if the catalog carried none
+    dra_arcsec: float  # (observed - predicted) RA, scaled by cos(dec)
+    ddec_arcsec: float  # (observed - predicted) Dec
+
+
+def _pairs(session, nights, run_ids, match_radius_arcsec, band, source=DEFAULT_SOURCE):
+    """``[(result_id, known_tracklet_id, night, object, epoch, ra_epoch, dec_epoch, vra, vdec)]`` of
+    every crossmatch candidate within ``match_radius_arcsec`` whose known tracklet is of ``source``."""
+    return _matched(
+        session, (CrossmatchCandidate.result_id, KnownTracklet.id, KnownTracklet.night, _object_key(),
+                  KnownTracklet.epoch, KnownTracklet.ra_epoch, KnownTracklet.dec_epoch, KnownTracklet.vra,
+                  KnownTracklet.vdec), nights, run_ids, match_radius_arcsec, band, source)
 
 
 def _gathered_by_result(session, result_ids):
@@ -98,11 +135,11 @@ def _residuals(pairs, gathered, detection_radius_arcsec, time_offset_days=0.0):
 
 def position_residuals(session, nights=None, run_ids=None, match_radius_arcsec=DEFAULT_MATCH_RADIUS_ARCSEC,
                        detection_radius_arcsec=DEFAULT_DETECTION_RADIUS_ARCSEC, band=Ellipsis,
-                       time_offset_seconds=0.0):
+                       time_offset_seconds=0.0, source=DEFAULT_SOURCE):
     """``ResidualRow``s of every detection, of every result matched to a numbered known object,
     within ``detection_radius_arcsec`` of that object's predicted position at the detection's time.
     ``time_offset_seconds`` shifts the known tracklet's evaluation time (see ``_residuals``)."""
-    pairs = _pairs(session, nights, run_ids, match_radius_arcsec, band)
+    pairs = _pairs(session, nights, run_ids, match_radius_arcsec, band, source)
     if not pairs:
         return []
     out = []
@@ -173,7 +210,7 @@ class TimeOffsetRow:
 
 def time_offset_scan(session, offsets_seconds, nights=None, run_ids=None,
                      match_radius_arcsec=DEFAULT_MATCH_RADIUS_ARCSEC,
-                     detection_radius_arcsec=DEFAULT_DETECTION_RADIUS_ARCSEC, band=Ellipsis):
+                     detection_radius_arcsec=DEFAULT_DETECTION_RADIUS_ARCSEC, band=Ellipsis, source=DEFAULT_SOURCE):
     """For each of ``offsets_seconds``, redo the detection-level positional comparison with the known
     tracklet's evaluation time shifted by it, and summarize the kept dRA/dDec as a ``TimeOffsetRow``
     (median and standard deviation, pooling every kept detection at that offset) -- how sensitive the
@@ -181,7 +218,7 @@ def time_offset_scan(session, offsets_seconds, nights=None, run_ids=None,
 
     The crossmatch pairs and their gathered detections are fetched once and reused across every
     offset (only the comparison itself, ``_residuals``, is redone per offset)."""
-    pairs = _pairs(session, nights, run_ids, match_radius_arcsec, band)
+    pairs = _pairs(session, nights, run_ids, match_radius_arcsec, band, source)
     if not pairs:
         return []
     gathered = {}
@@ -295,29 +332,19 @@ def _tracklet_offsets(session, best):
 
 
 def nightly_offsets(session, nights=None, run_ids=None, match_radius_arcsec=DEFAULT_MATCH_RADIUS_ARCSEC,
-                    band=Ellipsis):
+                    band=Ellipsis, source=DEFAULT_SOURCE):
     """``NightlyOffsetRow``s, one per numbered known tracklet (an object on a night), taken from its
     closest crossmatch candidate within ``match_radius_arcsec`` -- the same object often matches
     several results (redetections across CCDs/search cells), which must not count as independent
     measurements. The signed dRA/dDec are recomputed from the two tracklets (the crossmatch table
     stores only separations)."""
-    q = (
-        select(CrossmatchCandidate.known_tracklet_id, CrossmatchCandidate.result_id, KnownTracklet.night,
-               KnownTracklet.permid, CrossmatchCandidate.n_times, CrossmatchCandidate.mean_sep_arcsec)
-        .join(KnownTracklet, KnownTracklet.id == CrossmatchCandidate.known_tracklet_id)
-        .where(KnownTracklet.permid.is_not(None), CrossmatchCandidate.mean_sep_arcsec < match_radius_arcsec)
-    )
-    if nights:
-        q = q.where(KnownTracklet.night.in_(list(nights)))
-    if run_ids or band is not Ellipsis:
-        sub = select(Result.id).join(Search, Search.id == Result.search_id)
-        if run_ids:
-            sub = sub.where(Search.run_id.in_(list(run_ids)))
-        if band is not Ellipsis:
-            sub = sub.join(SearchDefinition, SearchDefinition.run_id == Search.run_id).where(band_clause(band))
-        q = q.where(CrossmatchCandidate.result_id.in_(sub))
+    candidates = _matched(
+        session, (CrossmatchCandidate.result_id, CrossmatchCandidate.known_tracklet_id, KnownTracklet.night,
+                  _object_key().label("permid"), CrossmatchCandidate.n_times, CrossmatchCandidate.mean_sep_arcsec),
+        nights, run_ids, match_radius_arcsec, band, source)
     best = {}
-    for row in session.execute(q):
+    for row in (SimpleNamespace(result_id=r[0], known_tracklet_id=r[1], night=r[2], permid=r[3], n_times=r[4],
+                                mean_sep_arcsec=r[5]) for r in candidates):
         if row.known_tracklet_id not in best or row.mean_sep_arcsec < best[row.known_tracklet_id].mean_sep_arcsec:
             best[row.known_tracklet_id] = row
     rows = sorted(best.values(), key=lambda r: (r.night, r.known_tracklet_id))

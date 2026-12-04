@@ -35,7 +35,7 @@ def _setup(session, offsets_arcsec, mags=None, permid="12345", east=0.0, north=0
     ra, dec = h.offset(*h.BASE, east, north)
     (result,) = h.add_run(session, "run", [{"ra": ra, "dec": dec, **V}])
     h.add_gathered(session, result, offsets_arcsec, mags=mags, ra=ra, dec=dec, **V)
-    known = h.add_known(session, "mpc_linked", *h.BASE, V["vra"], V["vdec"], permid=permid)
+    known = h.add_known(session, "mpchecker", *h.BASE, V["vra"], V["vdec"], permid=permid)
     crossmatch_results(session)
     return result, known
 
@@ -54,7 +54,7 @@ def test_unnumbered_objects_are_excluded(session):
     h.add_definition(session, "run")
     (result,) = h.add_run(session, "run", [{"ra": h.BASE[0], "dec": h.BASE[1], **V}])
     h.add_gathered(session, result, [0.0] * h.N_EXPOSURES, ra=h.BASE[0], dec=h.BASE[1], **V)
-    h.add_known(session, "mpc_linked", *h.BASE, V["vra"], V["vdec"], permid=None, provid="unnumbered")
+    h.add_known(session, "mpchecker", *h.BASE, V["vra"], V["vdec"], permid=None, provid="unnumbered")
     crossmatch_results(session)
     assert position_residuals(session) == []
 
@@ -182,7 +182,7 @@ def test_nightly_offsets_keep_only_the_closest_result_per_object_night(session):
     far = h.offset(*h.BASE, 1.0, 0.0)
     near_result, far_result = h.add_run(session, "run", [{"ra": near[0], "dec": near[1], **V},
                                                          {"ra": far[0], "dec": far[1], **V}])
-    h.add_known(session, "mpc_linked", *h.BASE, V["vra"], V["vdec"], permid="12345")
+    h.add_known(session, "mpchecker", *h.BASE, V["vra"], V["vdec"], permid="12345")
     crossmatch_results(session)
     (row,) = nightly_offsets(session)
     assert row.result_id == near_result.id
@@ -220,3 +220,33 @@ def test_percentiles_of_a_rayleigh_distribution_follow_its_scale():
     assert pc[68.27][0] == pytest.approx(1.5096 * 0.1, rel=0.03)
     assert pc[95.0][0] == pytest.approx(2.4477 * 0.1, rel=0.03)
     assert all(se > 0 for _, se in pc.values())
+
+
+def _setup_sources(session):
+    """One result with an mpchecker ephemeris, a submitted-observation fit, a synthetic primary and a
+    synthetic binary companion all on top of it."""
+    h.add_definition(session, "run")
+    (result,) = h.add_run(session, "run", [{"ra": h.BASE[0], "dec": h.BASE[1], **V}])
+    h.add_gathered(session, result, [0.0] * h.N_EXPOSURES, ra=h.BASE[0], dec=h.BASE[1], **V)
+    args = (*h.BASE, V["vra"], V["vdec"])
+    h.add_known(session, "mpchecker", *args, permid="1", deep_db_mpc_object_id=1)
+    h.add_known(session, "mpc_linked", *args, permid="2")
+    h.add_known(session, "synthetic", *args, synthetic_source="tno", orbit_id=7, component="primary")
+    h.add_known(session, "synthetic", *args, synthetic_source="tno", orbit_id=8, component="companion")
+    crossmatch_results(session, sources=("mpchecker", "mpc_linked", "synthetic"))
+
+
+def test_source_selects_which_known_tracklets_are_compared(session):
+    _setup_sources(session)
+    assert {r.permid for r in nightly_offsets(session)} == {"1"}  # default: the real objects' ephemerides
+    assert {r.permid for r in nightly_offsets(session, source="mpchecker")} == {"1"}
+    assert {r.permid for r in nightly_offsets(session, source="mpc_linked")} == {"2"}
+    # a synthetic object is identified by its orbit; binary-derived rows are left out
+    assert {r.permid for r in nightly_offsets(session, source="synthetic")} == {"tno:7"}
+    assert {r.permid for r in position_residuals(session, source="synthetic")} == {"tno:7"}
+    assert len(position_residuals(session, source="synthetic")) == h.N_EXPOSURES
+
+
+def test_unknown_source_is_rejected(session):
+    with pytest.raises(ValueError, match="source must be one of"):
+        nightly_offsets(session, source="bogus")

@@ -23,6 +23,8 @@ import numpy as np
 from sqlalchemy.orm import Session
 
 from deep_asteroids.crossmatch.uncertainty import (
+    DEFAULT_SOURCE,
+    SOURCES,
     DEFAULT_DETECTION_RADIUS_ARCSEC,
     DEFAULT_MATCH_RADIUS_ARCSEC,
     time_offset_scan,
@@ -43,6 +45,9 @@ def parse_args(argv=None):
     p.add_argument("--min-offset-seconds", type=float, default=DEFAULT_MIN_OFFSET_SECONDS)
     p.add_argument("--max-offset-seconds", type=float, default=DEFAULT_MAX_OFFSET_SECONDS)
     p.add_argument("--step-seconds", type=float, default=DEFAULT_STEP_SECONDS)
+    p.add_argument("--source", choices=SOURCES, default=DEFAULT_SOURCE,
+                   help="Known tracklets to compare against: mpchecker ephemerides (default), mpc_linked (submitted "
+                        "observations) or synthetic (injected truth)")
     p.add_argument("--match-radius-arcsec", type=float, default=DEFAULT_MATCH_RADIUS_ARCSEC,
                    help="A result is matched to a numbered known object below this mean separation")
     p.add_argument("--detection-radius-arcsec", type=float, default=DEFAULT_DETECTION_RADIUS_ARCSEC,
@@ -62,7 +67,7 @@ def main(argv=None):
     with Session(get_db()) as session:
         rows = time_offset_scan(
             session, offsets, nights=args.night, run_ids=args.run_id, match_radius_arcsec=args.match_radius_arcsec,
-            detection_radius_arcsec=args.detection_radius_arcsec, band=parse_band(args.band))
+            detection_radius_arcsec=args.detection_radius_arcsec, band=parse_band(args.band), source=args.source)
     if not rows or not any(r.n for r in rows):
         raise SystemExit("no detections of numbered known objects matched (is the crossmatch done?)")
     print(f"{len(rows)} offset(s), {rows[len(rows) // 2].n:,} detections matched at offset "
