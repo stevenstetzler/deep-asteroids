@@ -45,7 +45,7 @@ def add_definition(session, run_id, field="A0b", detector=1, night=NIGHT, band=N
 def add_run(session, run_id, results):
     """A find-asteroids run holding one result per entry of ``results``: dicts with the tracklet's
     ``ra``/``dec`` (deg, at ``T_REF``), ``vra``/``vdec`` (deg/day), optionally ``n`` (Hough points), and
-    optionally ``sigma_vra``/``sigma_vdec`` (deg/day fit uncertainty; default ``1e-5`` each, well under
+    optionally ``sigma_vra``/``sigma_vdec`` (deg, the fit's residual scatter; default ``1e-5`` each, well under
     the putative-real ``sigma_v`` cut -- pass a larger value, e.g. ``1e-3``, for a "noise" fixture result).
     Returns the new ``Result`` rows, in order."""
     search = Search(run_id=run_id, velocity_0=0.1, velocity_1=0.5)

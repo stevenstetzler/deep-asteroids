@@ -3,7 +3,7 @@ Per-result summary statistics, computed in one vectorized pass per search run.
 
 For every result: the median residual of its gathered points against its own
 tracklet (the main separator of real moving objects from chance alignments),
-how many points are outliers, its speed and velocity uncertainty, and the
+how many points are outliers, its speed and fit residual scatter, and the
 median magnitude of its points. Ported from salad's ``result_stats.py``,
 extended with ``speed``, ``sigma_v``, ``n_times`` and ``median_mag`` (salad
 needed them in separate queries), and computed per run from one query of the

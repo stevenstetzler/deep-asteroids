@@ -18,7 +18,8 @@ class ResultStatistics(Base):
     ``statistics.MAX_RESIDUAL_ARCSEC``. ``speed`` is ``hypot(vra, vdec)`` in
     deg/day (find-asteroids' convention, with no cos(dec)), directly comparable
     to a search's ``velocity_0``/``velocity_1``; ``sigma_v`` is
-    ``hypot(sigma_vra, sigma_vdec)``. ``median_mag`` is the median of the
+    ``hypot(sigma_vra, sigma_vdec)``, the RMS scatter of the tracklet fit's residuals in deg (find-asteroids'
+    ``sigma_vra``/``sigma_vdec`` are residual scatters, not velocity uncertainties). ``median_mag`` is the median of the
     gathered points' magnitudes (NULL if none has one). A result with no
     gathered points has ``n_gathered`` 0 and NULL residual/magnitude.
     """
