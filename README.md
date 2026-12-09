@@ -515,15 +515,27 @@ median residual are **identical for all 200** (the residual bit-for-bit).
 **Groups and the putative-real cut** (`crossmatch/classify.py`, salad's). Each result is in exactly one group:
 `submitted` (a linked MPC tracklet within 2"), `synthetic` (within 2"; the closer wins if both),
 `known` (an mpchecker ephemeris within 2"), else unmatched, split by whether its speed is inside its search's
-velocity range. A result is **putative real** if its `sigma_v` (`hypot(sigma_vra, sigma_vdec)`, the fitted
-tracklet's velocity uncertainty) is below `0.00025` deg/day and its speed is strictly inside the search's range;
+velocity range. A result is **putative real** if its `sigma_v` (`hypot(sigma_vra, sigma_vdec)`, the scatter of
+the tracklet fit's residuals -- see below) is below `0.00025` deg (0.9") and its speed is strictly inside the search's range;
 **putative new** is putative real and unmatched. Every threshold is an option. Objects are counted as the
 authoritative result of each `dedup` cluster, so redetections and duplicate searches count once.
 
 `sigma_v` replaced an earlier median-residual/`n_gathered` cut after salad's further analysis
 (`docs/ANALYZE_RESULT_STATS.md` in the salad repo) found it the cleanest separator of real moving objects from
 chance alignments at every contour level tried, where `n_gathered` showed no separation at all and median
-residual, while usable, was noisier. The median residual is still computed and plotted (`plot residuals`) as a
+residual, while usable, was noisier.
+
+**What `sigma_vra`/`sigma_vdec` actually are.** Despite their names, find-asteroids' `tracklet.sigma_vra`/`sigma_vdec`
+are *not* velocity uncertainties. They are the square roots of the diagonal of the residual covariance `sigma_e` of
+its robust (MCD) linear fit of position against time (`find_asteroids/search.py`, `mcd_regression/mcdr.py`): the
+per-point scatter of the gathered positions about the fitted line, in **degrees** (not deg/day). `sigma_vra` is in
+RA coordinate degrees, with no cos(dec) -- multiply by cos(dec) for an on-sky scatter. `sigma_vravdec` (=
+`sigma_vdecvra`) is the RA-Dec residual covariance, deg^2, and `sigma_t` is the *variance* (not the standard
+deviation) of the fitted points' times, day^2. So `sigma_v` is a residual RMS, and its `0.00025` cut keeps results
+whose points scatter by less than about 0.9". To turn these into the uncertainty of a predicted position, use the
+standard straight-line result per axis, `sigma_pos(t)^2 = sigma_e^2 (1/n + (t - t_mean)^2 / (n sigma_t))`, with
+`n` and `t_mean` from the result's own gathered points (neither is stored); this assumes independent per-point
+errors and straight-line motion, and MCD's robust scatter is computed from the inlier subset only. The median residual is still computed and plotted (`plot residuals`) as a
 diagnostic; it is no longer the cut.
 
 On night 20190402 (the 60 band='VR' searches, 3,000 results = 2,972 distinct objects), the cut keeps **100% of

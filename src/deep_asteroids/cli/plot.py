@@ -23,7 +23,7 @@ def _thresholds(f):
         click.option("--synthetic-radius-arcsec", type=float, default=2.0, show_default=True),
         click.option("--known-radius-arcsec", type=float, default=2.0, show_default=True),
         click.option("--sigma-v-threshold", type=float, default=0.00025, show_default=True,
-                     help="Putative real: sigma_v = hypot(sigma_vra, sigma_vdec) below this"),
+                     help="Putative real: sigma_v = hypot(sigma_vra, sigma_vdec), the fit's residual scatter in deg, below this"),
     ]):
         f = option(f)
     return f

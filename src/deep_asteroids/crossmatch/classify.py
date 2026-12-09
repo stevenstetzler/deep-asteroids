@@ -13,8 +13,9 @@ Group results by what they match, and call each putative real or not.
 
 **Putative real** is a cut on the result's own numbers, needing no cross-match, from salad's analysis
 (``docs/ANALYZE_RESULT_STATS.md``): a speed strictly inside its search's velocity range, and
-``sigma_v = hypot(sigma_vra, sigma_vdec)`` below ``sigma_v_threshold`` (default ``0.00025``, the fitted tracklet's
-velocity uncertainty). salad tried several other features first (median residual, ``n_gathered``, arclength,
+``sigma_v = hypot(sigma_vra, sigma_vdec)`` below ``sigma_v_threshold`` (default ``0.00025`` deg, i.e. 0.9"; the RMS
+scatter of the tracklet fit's residuals -- find-asteroids' ``sigma_vra``/``sigma_vdec`` are residual scatters in deg,
+not velocity uncertainties, despite their names). salad tried several other features first (median residual, ``n_gathered``, arclength,
 outlier fraction); only ``sigma_v`` cleanly separated the two populations at every contour level tried,
 ``n_gathered`` in particular showed no separation at all. The median residual is still recorded and plotted
 (``plot_residuals``) as a diagnostic -- it is no longer the cut. **Putative new** is putative real *and

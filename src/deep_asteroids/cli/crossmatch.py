@@ -146,7 +146,7 @@ def statistics(ctx, nights, run_ids, force, band):
     """Compute per-result summary statistics (the result_statistics table).
 
     For each result: the median residual of its gathered points against its
-    own tracklet, the number of outliers, its speed and velocity uncertainty,
+    own tracklet, the number of outliers, its speed and fit residual scatter,
     and the median magnitude of its points. Needs no cross-match. Re-running
     skips runs already done unless --force."""
     from sqlalchemy.orm import Session

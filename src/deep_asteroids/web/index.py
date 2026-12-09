@@ -235,7 +235,7 @@ def build_site_index(session, web_dir, nights=None):
                     rows = results_rows(session, run_id)
                     paths.append(_render_table_page(
                         result_dir / "index.html", f"{run_id}: results", "../index.html",
-                        ["result_num", "n", "vra (deg/day)", "vdec (deg/day)", "sigma_v (deg/day)"],
+                        ["result_num", "n", "vra (deg/day)", "vdec (deg/day)", "sigma_v (deg)"],
                         [((result_num, f"{result_num}/index.html"), n, f"{vra:.5f}", f"{vdec:.5f}",
                           f"{sigma_v:.2e}" if sigma_v is not None else "")
                          for result_num, n, vra, vdec, sigma_v in rows],

@@ -81,13 +81,14 @@ def plot_residuals(rows, path, authoritative_only=True, log10_range=(-2.0, 1.0))
 
 def plot_sigma_v(rows, path, thresholds=None, authoritative_only=True, log10_range=(-6.0, -1.0)):
     """Overlaid histograms of ``log10(sigma_v)`` per group, with the putative-real cut marked. ``sigma_v =
-    hypot(sigma_vra, sigma_vdec)``, the fitted tracklet's velocity uncertainty -- salad's analysis
+    hypot(sigma_vra, sigma_vdec)``, the RMS scatter (deg) of the tracklet fit's residuals -- find-asteroids' column
+    names notwithstanding, not a velocity uncertainty (see the README) -- salad's analysis
     (``docs/ANALYZE_RESULT_STATS.md``) found this the cleanest separator of real moving objects from chance
     alignments, after median residual and ``n_gathered`` both failed to separate them."""
     thresholds = thresholds or Thresholds()
     cut = (np.log10(thresholds.sigma_v_threshold), f"putative-real cut: sigma_v < {thresholds.sigma_v_threshold:g}")
-    return _log_hist(rows, path, authoritative_only, lambda r: r.sigma_v, "log10(sigma_v / (deg/day))",
-                     "tracklet fit velocity uncertainty, by what it matches", log10_range, cut)
+    return _log_hist(rows, path, authoritative_only, lambda r: r.sigma_v, "log10(sigma_v / deg)",
+                     "tracklet fit residual scatter, by what it matches", log10_range, cut)
 
 
 NOT_PUTATIVE_REAL = "unmatched, not putative real"

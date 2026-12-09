@@ -22,8 +22,9 @@ Computed at the default radii (2" for submitted, synthetic and known), over the 
 
 275,269 results in total, de-duplicated to 265,306 distinct objects.
 **Putative new** (putative real and matching nothing): 19,380. The
-putative-real cut is **sigma_v** (the fitted tracklet's velocity
-uncertainty, `hypot(sigma_vra, sigma_vdec)`) below `0.00025` deg/day, and
+putative-real cut is **sigma_v** (`hypot(sigma_vra, sigma_vdec)`, the
+scatter of the tracklet fit's residuals -- not a velocity uncertainty,
+despite the names; see the top-level README) below `0.00025` deg (0.9"), and
 speed strictly inside the search's velocity range -- it keeps 96% of
 submitted objects, 78% of synthetic, 93% of known.
 
@@ -101,5 +102,5 @@ as a diagnostic; it is no longer the cut.
 Produced from `/gscratch/dirac/stevengs/claude/deep_asteroids_full_survey.sqlite`
 via `deep-asteroids plot sigma-v/residuals/magnitudes/completeness --band VR` and
 `deep-asteroids summary --band VR` (`--band none` for the legacy column; defaults: 2" submitted/synthetic/known
-radius, sigma_v < 0.00025 deg/day, authoritative objects only), after `statistics`, `crossmatch` and
+radius, sigma_v < 0.00025 deg, authoritative objects only), after `statistics`, `crossmatch` and
 `dedup --force` were run once per band.

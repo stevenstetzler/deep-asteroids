@@ -94,7 +94,7 @@ def result_dir(web_dir, sd, result_num):
 
 def _result_stats(session, run_id, result_num):
     """``(n, vra, vdec, sigma_v)`` for one result (``sigma_v`` is ``hypot(sigma_vra, sigma_vdec)``,
-    find-asteroids' own velocity-uncertainty columns), or ``None`` if it doesn't exist."""
+    find-asteroids' own residual-scatter columns, in deg despite their names), or ``None`` if it doesn't exist."""
     row = session.execute(
         select(Result.n, Tracklet.vra, Tracklet.vdec, Tracklet.sigma_vra, Tracklet.sigma_vdec)
         .join(Search, Search.id == Result.search_id).join(Tracklet, Tracklet.result_id == Result.id)
@@ -133,7 +133,7 @@ def _stats_rows(sd, result_num, summary, stats):
         n, vra, vdec, sigma_v = stats
         rows += [
             ("n (Hough points)", n), ("vra (deg/day)", f"{vra:.5f}"), ("vdec (deg/day)", f"{vdec:.5f}"),
-            ("sigma_v (deg/day)", f"{sigma_v:.2e}" if sigma_v is not None else ""),
+            ("sigma_v (deg)", f"{sigma_v:.2e}" if sigma_v is not None else ""),
         ]
     rows += [
         ("exposures touched", summary.n_exposures_touched), ("images found", summary.n_images_found),
