@@ -45,10 +45,17 @@ if uri.endswith("fail.fits"):
     print("boom", file=sys.stderr)
     sys.exit(3)
 header = ("polarity,footprint_id,footprint_area,ix,iy,fx,fy,value,significance,"
-          "ra_deg,dec_deg,flux,flux_sigma,snr,log_likelihood,mag,mask")
+          "ra_deg,dec_deg,flux,flux_sigma,snr,log_likelihood,mag,mask,"
+          "centroid_x,centroid_y,centroid_x_err,centroid_y_err,centroid_ra_deg,centroid_dec_deg,"
+          "centroid_ra_cosdec_err_arcsec,centroid_dec_err_arcsec,centroid_ra_dec_cov_arcsec2,"
+          "centroid_flag,centroid_flag_edge,centroid_flag_near_edge,centroid_flag_no_second_derivative,"
+          "centroid_flag_almost_no_second_derivative,centroid_flag_not_at_maximum,"
+          "centroid_flag_reset_to_peak,centroid_flag_bad_error")
 rows = [] if uri.endswith("empty.fits") else [
-    f"{opts['--threshold-polarity']},0,10,1,2,1.0,2.0,3.0,{opts['--sigma']},215.5,-13.5,100.0,10.0,10.0,-5.0,nan,0",
-    f"{opts['--threshold-polarity']},1,12,3,4,3.0,4.0,3.5,6.0,215.6,-13.6,200.0,10.0,20.0,-9.0,22.5,44",
+    f"{opts['--threshold-polarity']},0,10,1,2,1.0,2.0,3.0,{opts['--sigma']},215.5,-13.5,100.0,10.0,10.0,-5.0,nan,0,"
+    "1.3,1.8,0.2,0.25,215.50002,-13.49995,0.066,0.053,-0.00001,0,0,0,0,0,0,0,0",
+    f"{opts['--threshold-polarity']},1,12,3,4,3.0,4.0,3.5,6.0,215.6,-13.6,200.0,10.0,20.0,-9.0,22.5,44,"
+    "3.0,4.0,nan,nan,215.6,-13.6,nan,nan,nan,1,0,0,0,0,1,0,0",
 ]
 open(opts["--csv"], "w").write("\\n".join([header, *rows]) + "\\n")
 meta = "MJD=58576.215349169448\\nVISIT=845580\\nDETECTOR=N11\\nIMAGE_PATH=" + uri + "\\n"
@@ -80,6 +87,12 @@ def test_detector_parses_csv_and_metadata(engine_dir):
     assert list(table["polarity"]) == ["both", "both"] and list(table["significance"]) == [4.0, 6.0]
     assert np.isnan(table["mag"][0]) and table["mag"][1] == 22.5
     assert list(table["mask"]) == [0, 44]  # 44 = DETECTED|CR|INTRP (#43)
+    # #46: SdssCentroid columns -- a good centroid, and a failed one (fallen back to the peak, NaN errors)
+    assert list(table["centroid_x"]) == [1.3, 3.0] and table["centroid_y_err"][0] == 0.25
+    assert table["centroid_ra_cosdec_err_arcsec"][0] == 0.066 and table["centroid_dec_err_arcsec"][0] == 0.053
+    assert np.isnan(table["centroid_x_err"][1]) and np.isnan(table["centroid_ra_dec_cov_arcsec2"][1])
+    assert list(table["centroid_flag"]) == [0, 1] and list(table["centroid_flag_not_at_maximum"]) == [0, 1]
+    assert table["centroid_flag"].dtype.kind == "i"
     assert table.meta["MJD"] == 58576.215349169448 and table.meta["VISIT"] == 845580
 
     assert len(LSSTDetector(engine_dir=engine_dir).detect("/x/empty.fits")) == 0

@@ -26,6 +26,14 @@
 // `mag` can come out NaN (log of a negative number) -- same as what
 // PhotoCalib::instFluxToMagnitude does in Python on a negative flux, not a
 // special case here.
+//
+// deep-asteroids addition (issue #46, not in salad's copy): a sub-pixel
+// centroid and its positional uncertainty per peak, from LSST's own
+// reference `SdssCentroidAlgorithm` (meas_base, linked directly, default
+// SdssCentroidControl, run on the exposure's own unsmoothed pixels starting
+// from the peak -- exactly what the `base_SdssCentroid` plugin does when no
+// earlier centroid slot exists). See measureCentroid() below for the
+// centroid_* columns this adds and the known ~1.2x inflation of its errors.
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -37,7 +45,12 @@
 
 #include "lsst/afw/geom/SkyWcs.h"
 #include "lsst/afw/image/PhotoCalib.h"
+#include "lsst/afw/table/Source.h"
 #include "lsst/geom/Point.h"
+#include "lsst/geom/SpherePoint.h"
+#include "lsst/meas/base/CentroidUtilities.h"
+#include "lsst/meas/base/SdssCentroid.h"
+#include "lsst/meas/base/exceptions.h"
 
 namespace dc = detect_common;
 
@@ -114,6 +127,145 @@ ForcedPhotometry computeForcedPhotometry(dc::Exposure const& exposure, lsst::geo
     return ForcedPhotometry{flux, fluxSigma, snr, logL, mag};
 }
 
+/// One peak's SdssCentroid measurement, plus its position and uncertainty
+/// on the sky.
+struct CentroidMeasurement {
+    double x, y;          // pixels (PARENT coordinates, same frame as fx/fy)
+    double xErr, yErr;    // pixels, 1-sigma, per axis (SdssCentroid gives no x-y covariance)
+    double raDeg, decDeg;  // exposure Wcs at (x, y)
+    // 1-sigma sky uncertainties propagated from (xErr, yErr) through the
+    // Wcs's local Jacobian, in tangent-plane (xi, eta) coordinates: xi is
+    // the *great-circle* offset along increasing RA, i.e. dRA * cos(dec),
+    // eta is dDec. The cross term is nonzero whenever the pixel grid is
+    // rotated relative to RA/Dec, even though x and y errors are independent.
+    double raCosDecErrArcsec, decErrArcsec, raDecCovArcsec2;
+    bool flag, flagEdge, flagNearEdge, flagNoSecondDerivative, flagAlmostNoSecondDerivative,
+            flagNotAtMaximum, flagResetToPeak, flagBadError;
+};
+
+/// Runs LSST's reference SdssCentroidAlgorithm (meas_base) on one peak at a
+/// time, the same way the `base_SdssCentroid` measurement plugin does with
+/// its default config (binmax=16, peakMin=-1, wfac=1.5,
+/// doFootprintCheck=true, maxDistToPeak=-1): starting position = the peak
+/// (the record's footprint's first peak, since there is no earlier
+/// centroid slot), rounded to the nearest pixel; PSF-smoothed 3x3
+/// quadratic+quartic interpolation from there; failures reset x/y to the
+/// peak and set flags (MeasurementError -> fail(record, error), any other
+/// exception -> fail(record, nullptr), as SingleFrameMeasurementTask does).
+///
+/// KNOWN BIAS, deliberately not patched (reference implementation kept
+/// as-is): xErr/yErr overestimate the true centroid scatter by about 1.2x
+/// for sky-limited sources. SdssCentroid's error model adds a "source
+/// photon" term using the *total* variance at the peak pixel, which already
+/// includes the sky that its separate sky term counts -- the sky variance
+/// is double-counted. Monte Carlo through this exact algorithm (Gaussian
+/// PSF, sigma 1.5-3 px, SNR 5-50) gave pull widths (measured-true)/err of
+/// ~0.8; the centroid itself scatters at ~1.03-1.14x the Cramer-Rao bound
+/// sqrt(2)*sigma_psf/SNR. At SNR ~5 pulls widen (~0.65-0.8) and ~5-7% of
+/// peaks fail (flagged).
+class CentroidMeasurer {
+public:
+    CentroidMeasurer()
+            : _schema(lsst::afw::table::SourceTable::makeMinimalSchema()),
+              // SdssCentroidAlgorithm::measure() looks this field up by name to
+              // centroid negative-polarity peaks (minima) correctly.
+              _negativeKey(_schema.addField<lsst::afw::table::Flag>("flags_negative",
+                                                                      "peak is from negative-polarity detection")),
+              _algorithm(_control, NAME, _schema),
+              _centroidKey(_schema[NAME]),
+              _flag(flagKey("flag")),
+              _flagEdge(flagKey("flag_edge")),
+              _flagNearEdge(flagKey("flag_near_edge")),
+              _flagNoSecondDerivative(flagKey("flag_noSecondDerivative")),
+              _flagAlmostNoSecondDerivative(flagKey("flag_almostNoSecondDerivative")),
+              _flagNotAtMaximum(flagKey("flag_notAtMaximum")),
+              _flagResetToPeak(flagKey("flag_resetToPeak")),
+              _flagBadError(flagKey("flag_badError")),
+              _catalog(_schema) {}
+
+    CentroidMeasurement measure(dc::Exposure const& exposure, dc::detection::Footprint const& footprint,
+                                dc::detection::PeakRecord const& peak, bool negative,
+                                lsst::afw::geom::SkyWcs const& wcs) {
+        // A footprint can hold several peaks, and SdssCentroid always starts
+        // from (and its footprint check resets to) the footprint's *first*
+        // peak -- so give each peak its own footprint: same pixels, only
+        // that peak.
+        auto single = std::make_shared<dc::detection::Footprint>(footprint.getSpans(), footprint.getRegion());
+        single->addPeak(peak.getFx(), peak.getFy(), peak.getPeakValue());
+
+        // Every record stays alive in _catalog, as in the LSST measurement
+        // task. Don't use a throwaway table->makeRecord() per peak instead:
+        // afw hands a freed record's memory to the next record *without*
+        // clearing its flag bits, so a failure flag (measure() only ever
+        // sets flags, never clears them) leaks into every later peak --
+        // found by comparing against the Python plugin (117 vs 3 flagged).
+        auto record = _catalog.addNew();
+        record->setFootprint(single);
+        record->set(_negativeKey, negative);
+        try {
+            _algorithm.measure(*record, exposure);
+        } catch (lsst::meas::base::MeasurementError& e) {
+            _algorithm.fail(*record, &e);
+        } catch (lsst::pex::exceptions::Exception&) {
+            _algorithm.fail(*record, nullptr);
+        }
+
+        lsst::meas::base::CentroidResult c = record->get(_centroidKey);
+        CentroidMeasurement m;
+        m.x = c.x;
+        m.y = c.y;
+        m.xErr = c.xErr;
+        m.yErr = c.yErr;
+        m.flag = record->get(_flag);
+        m.flagEdge = record->get(_flagEdge);
+        m.flagNearEdge = record->get(_flagNearEdge);
+        m.flagNoSecondDerivative = record->get(_flagNoSecondDerivative);
+        m.flagAlmostNoSecondDerivative = record->get(_flagAlmostNoSecondDerivative);
+        m.flagNotAtMaximum = record->get(_flagNotAtMaximum);
+        m.flagResetToPeak = record->get(_flagResetToPeak);
+        m.flagBadError = record->get(_flagBadError);
+
+        double const nan = std::nan("");
+        m.raDeg = m.decDeg = m.raCosDecErrArcsec = m.decErrArcsec = m.raDecCovArcsec2 = nan;
+        if (!std::isfinite(m.x) || !std::isfinite(m.y)) return m;
+        lsst::geom::SpherePoint center = wcs.pixelToSky(lsst::geom::Point2D(m.x, m.y));
+        m.raDeg = center.getRa().asDegrees();
+        m.decDeg = center.getDec().asDegrees();
+
+        // Local Jacobian d(xi, eta)/d(x, y) by central differences of 1 px
+        // (the Wcs is smooth on that scale), then Sigma_sky = J diag(xErr^2,
+        // yErr^2) J^T.
+        auto offset = [&](double dx, double dy) {
+            auto o = center.getTangentPlaneOffset(wcs.pixelToSky(lsst::geom::Point2D(m.x + dx, m.y + dy)));
+            return std::make_pair(o.first.asArcseconds(), o.second.asArcseconds());
+        };
+        auto px = offset(1.0, 0.0), mx = offset(-1.0, 0.0), py = offset(0.0, 1.0), my = offset(0.0, -1.0);
+        double const dXiDx = 0.5 * (px.first - mx.first), dEtaDx = 0.5 * (px.second - mx.second);
+        double const dXiDy = 0.5 * (py.first - my.first), dEtaDy = 0.5 * (py.second - my.second);
+        double const vx = m.xErr * m.xErr, vy = m.yErr * m.yErr;
+        m.raCosDecErrArcsec = std::sqrt(dXiDx * dXiDx * vx + dXiDy * dXiDy * vy);
+        m.decErrArcsec = std::sqrt(dEtaDx * dEtaDx * vx + dEtaDy * dEtaDy * vy);
+        m.raDecCovArcsec2 = dXiDx * dEtaDx * vx + dXiDy * dEtaDy * vy;
+        return m;
+    }
+
+private:
+    static constexpr char const* NAME = "base_SdssCentroid";
+
+    lsst::afw::table::Key<lsst::afw::table::Flag> flagKey(std::string const& suffix) const {
+        return _schema.find<lsst::afw::table::Flag>(std::string(NAME) + "_" + suffix).key;
+    }
+
+    lsst::afw::table::Schema _schema;
+    lsst::afw::table::Key<lsst::afw::table::Flag> _negativeKey;
+    lsst::meas::base::SdssCentroidControl _control;
+    lsst::meas::base::SdssCentroidAlgorithm _algorithm;
+    lsst::meas::base::CentroidResultKey _centroidKey;
+    lsst::afw::table::Key<lsst::afw::table::Flag> _flag, _flagEdge, _flagNearEdge, _flagNoSecondDerivative,
+            _flagAlmostNoSecondDerivative, _flagNotAtMaximum, _flagResetToPeak, _flagBadError;
+    lsst::afw::table::SourceCatalog _catalog;
+};
+
 void usage(char const* prog) {
     std::cerr
         << "usage: " << prog << " <exposure.fits> [options]\n"
@@ -129,7 +281,11 @@ void usage(char const* prog) {
         << "  --csv path                 write every final peak as CSV ('-' for stdout)\n"
         << "                             columns: detect_min's plus ra_deg,dec_deg,flux,flux_sigma,\n"
         << "                             snr,log_likelihood,mag (the last five from forced PSF\n"
-        << "                             photometry at the peak, i.e. detect()'s own forced_* / mag columns)\n"
+        << "                             photometry at the peak, i.e. detect()'s own forced_* / mag columns),\n"
+        << "                             then LSST SdssCentroid's centroid_x,centroid_y,centroid_x_err,\n"
+        << "                             centroid_y_err (px), centroid_ra_deg,centroid_dec_deg,\n"
+        << "                             centroid_ra_cosdec_err_arcsec,centroid_dec_err_arcsec,\n"
+        << "                             centroid_ra_dec_cov_arcsec2 and centroid_flag* (0/1) columns\n"
         << "  --heavy path               write every final footprint's own pixel values as CSV\n"
         << "  --metadata path            write exposure-level KEY=VALUE metadata ('-' for stdout) --\n"
         << "                             MJD,VISIT,DETECTOR,THRESHOLD,MASKED_*,IMAGE_PATH, matching\n"
@@ -275,7 +431,13 @@ int main(int argc, char** argv) {
         if (opts.csvPath != "-") csvFile.open(opts.csvPath);
         std::ostream& csvOut = (opts.csvPath == "-") ? std::cout : csvFile;
         csvOut << "polarity,footprint_id,footprint_area,ix,iy,fx,fy,value,significance,ra_deg,dec_deg,"
-                  "flux,flux_sigma,snr,log_likelihood,mag,mask\n";
+                  "flux,flux_sigma,snr,log_likelihood,mag,mask,"
+                  "centroid_x,centroid_y,centroid_x_err,centroid_y_err,centroid_ra_deg,centroid_dec_deg,"
+                  "centroid_ra_cosdec_err_arcsec,centroid_dec_err_arcsec,centroid_ra_dec_cov_arcsec2,"
+                  "centroid_flag,centroid_flag_edge,centroid_flag_near_edge,centroid_flag_no_second_derivative,"
+                  "centroid_flag_almost_no_second_derivative,centroid_flag_not_at_maximum,"
+                  "centroid_flag_reset_to_peak,centroid_flag_bad_error\n";
+        CentroidMeasurer centroider;
         csvOut << std::fixed << std::setprecision(6);
         auto middleVariance = out.middle.getVariance()->getArray();
         auto middleOrigin = out.middle.getXY0();
@@ -300,7 +462,18 @@ int main(int argc, char** argv) {
                            << peak.getIy() << "," << peak.getFx() << "," << peak.getFy() << "," << peak.getPeakValue()
                            << "," << significance << "," << sky.getRa().asDegrees() << "," << sky.getDec().asDegrees()
                            << "," << phot.flux << "," << phot.fluxSigma << "," << phot.snr << "," << phot.logLikelihood
-                           << "," << phot.mag << "," << static_cast<unsigned int>(maskUnion) << "\n";
+                           << "," << phot.mag << "," << static_cast<unsigned int>(maskUnion);
+                    // ra_deg/dec_deg above stay at the peak (fx, fy), unchanged
+                    // from salad; the centroid_* columns are the sub-pixel
+                    // SdssCentroid position and its uncertainty.
+                    CentroidMeasurement cen = centroider.measure(exposure, *fp, peak, sign < 0, *wcs);
+                    csvOut << "," << cen.x << "," << cen.y << "," << cen.xErr << "," << cen.yErr << ","
+                           << cen.raDeg << "," << cen.decDeg << "," << cen.raCosDecErrArcsec << ","
+                           << cen.decErrArcsec << "," << cen.raDecCovArcsec2 << "," << int(cen.flag) << ","
+                           << int(cen.flagEdge) << "," << int(cen.flagNearEdge) << ","
+                           << int(cen.flagNoSecondDerivative) << "," << int(cen.flagAlmostNoSecondDerivative) << ","
+                           << int(cen.flagNotAtMaximum) << "," << int(cen.flagResetToPeak) << ","
+                           << int(cen.flagBadError) << "\n";
                 }
                 ++footprintId;
             }
