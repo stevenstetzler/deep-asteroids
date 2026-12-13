@@ -34,6 +34,19 @@ COLUMNS = {
     "fx": float, "fy": float, "value": float, "significance": float,
     "ra_deg": float, "dec_deg": float, "flux": float, "flux_sigma": float, "snr": float,
     "log_likelihood": float, "mag": float, "mask": int,
+    # #46: LSST's reference SdssCentroid at each peak (see CentroidMeasurer in detect_and_measure.cc).
+    # ``ra``/``dec`` (renamed from ra_deg/dec_deg) stay at the integer peak; these are the sub-pixel
+    # centroid and its 1-sigma uncertainty -- per axis in pixels, and on the sky as a tangent-plane
+    # (dRA*cos(dec), dDec) error pair plus their covariance. The errors run ~1.2x the true scatter
+    # (SdssCentroid double-counts the sky variance; kept as the reference implementation does it).
+    # Use only rows with centroid_flag == 0: a failed centroid falls back to the peak position.
+    "centroid_x": float, "centroid_y": float, "centroid_x_err": float, "centroid_y_err": float,
+    "centroid_ra_deg": float, "centroid_dec_deg": float,
+    "centroid_ra_cosdec_err_arcsec": float, "centroid_dec_err_arcsec": float,
+    "centroid_ra_dec_cov_arcsec2": float,
+    "centroid_flag": int, "centroid_flag_edge": int, "centroid_flag_near_edge": int,
+    "centroid_flag_no_second_derivative": int, "centroid_flag_almost_no_second_derivative": int,
+    "centroid_flag_not_at_maximum": int, "centroid_flag_reset_to_peak": int, "centroid_flag_bad_error": int,
 }
 
 # the engine's own default (SourceDetectionConfig's, matched exactly for fidelity -- see
