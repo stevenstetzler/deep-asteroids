@@ -155,6 +155,99 @@ writes `r` in the `delta_au` column for reference.
   essentially the earlier 1.98 AU; at 2 AU the terms the earlier model missed are small compared with
   its error.
 
+## How far out can one night measure a distance? (`reach.py`)
+
+![Single-night distance reach](reach.png)
+
+### Size of the signal
+
+From a site at geocentric latitude φ′ and distance ρ (in Earth radii) from Earth's centre, an object at
+distance D, hour angle H and declination δ is displaced by:
+- Δ(east) = −(π⊕/D) · ρcosφ′ · sin H
+- Δ(north) = −(π⊕/D) · (ρsinφ′ · cos δ − ρcosφ′ · sin δ · cos H)
+
+Here π⊕ = 8.794″ is Earth's radius seen from 1 AU. At CTIO ρcosφ′ = 0.865, so the full daily swing is
+**±7.6″/D** (D in AU).
+
+**What survives a straight-line fit.** A line absorbs the offset and the linear part. Expand around the
+hour angle at the middle of the night, H₀, for a night spanning ΔH (in radians; 4.2 h = 1.10 rad):
+- **Quadratic part:** east ≈ (7.6″/D) · 0.037 ΔH² · |sin H₀|, and north ≈ (7.6″/D) · 0.037 ΔH² ·
+  |sin δ cos H₀|.
+- **Cubic part:** east ≈ (7.6″/D) · 0.0032 ΔH³ · |cos H₀|. It is smaller.
+
+For the example's night this predicts 0.079″ rms per axis at 1 AU; the measured value is 0.083″. So a
+4 h night keeps only ~1% of the ±7.6″ swing as curvature, about 0.1″/D.
+
+### Only the cross-track curvature measures distance
+
+A changing distance makes the object speed up or slow down along its own track (the fit's dD/dt term).
+That looks like a quadratic along the direction of motion. So the fit can absorb the along-track part of
+the parallax curvature, and **only the cross-track part carries distance information.** The synthetic
+night shows this:
+- **Its curvature is almost all along-track:** 0.200″ along vs 0.025″ across, at 1 AU.
+- **Its usable signal is therefore 6× smaller** than the transit-straddling nights' (0.024″ vs 0.11″),
+  even though its total curvature is larger.
+
+### Distance error
+
+The distance model is close to linear in k = 1/D, so the Fisher matrix of the 2-body fit gives:
+- σ(1/D) = σ / (S_eff · √N), where σ is the per-exposure error per axis and N the number of exposures;
+- σ_D / D = D · σ(1/D);
+- at nσ significance, the parallax is detectable out to D_max = S_eff · √N / (n · σ).
+
+S_eff is the rms (at 1 AU) of the curvature left after everything else the fit can absorb is removed.
+It is roughly the cross-track curvature. It depends only on the night's geometry: the span, the hour
+angles, the declination and the axis of motion. It does not depend on the distance (0.098 → 0.095″ from
+0.3 to 3 AU).
+
+**Check against the measured nights.** `reach.py` simulates a night with each one's geometry and recovers
+its S_eff:
+
+| night | S_eff from the real fit | S_eff simulated |
+|---|---|---|
+| example | 0.108″ | 0.108″ |
+| 2019 GP3 | 0.115″ | 0.109″ |
+| synthetic | 0.024″ | 0.023″ |
+
+### Reach
+
+**Panel (a): distance error vs distance.** The reference night is 4.2 h, N = 100, H₀ = +0.9 h, δ = −12°,
+motion axis 160°, like the example. Its S_eff = 0.096″, so σ(1/D) ≈ σ / 0.96″.
+
+| per-exposure error σ | σ(1/D) | 10% distance out to | 3σ detection out to |
+|---|---|---|---|
+| 0.03″ | 0.031 AU⁻¹ | 3.2 AU | 10.7 AU |
+| 0.065″ (SNR ~70 plus the ~0.05″ floor; 2019 GP3's effective error) | 0.068 AU⁻¹ | 1.5 AU | 4.9 AU |
+| 0.09″ (SNR ~12, the example) | 0.094 AU⁻¹ | 1.1 AU | 3.6 AU |
+| 0.2″ | 0.21 AU⁻¹ | 0.48 AU | 1.6 AU |
+| 0.4″ (SNR ~2–3) | 0.42 AU⁻¹ | 0.24 AU | 0.8 AU |
+
+The black points are the three measured results, each on its own night. Each is labelled with the
+per-exposure error its measured σ_D implies.
+
+**Panel (b): geometry.** The map shows S_eff against H₀ and the axis of motion, for a 4.2 h night at
+δ = −12°.
+- **Transit-centred nights do moderately well** for any axis of motion (0.04–0.09″).
+- **Nights well before or after transit** do best for motion with a north–south component (up to
+  ~0.3″) and worst for nearly east–west motion (~0.05″).
+- **The synthetic's night** (+1 to +5 h, motion axis 27°) sits in that low band.
+
+**Panel (c): night length** (median over axes of motion, centred on transit).
+- **S_eff grows roughly as span² to span³.** For δ = −15° it is 0.069″ at 4 h and 0.32″ at 8 h.
+- **Southern fields do better at transit,** because the north curvature scales with sin δ: at 4 h,
+  0.034″ at δ = 0° vs 0.124″ at δ = −30°.
+
+### What this means
+
+- **Bright main-belt objects:** a single DEEP night gives ~10–15% distances out to ~1.5–2 AU. Beyond
+  that the result is a detection of finite distance rather than a measurement. The ~0.05″ systematic
+  floor sets this limit, not photon noise.
+- **SNR 2–3 per exposure (σ ≈ 0.3–0.5″):** the parallax is detectable only within ~1 AU, and a 10%
+  distance only within ~0.25 AU. Single-night distances for the faint search are therefore an NEO tool.
+  Stacking can't help, since √N is already in the formula.
+- **Geometry matters as much as SNR.** A night that straddles transit, or an object whose motion crosses
+  the parallax curvature, is worth several times more than an unlucky one.
+
 ## Consequences for #51 / #52
 
 - **Interpolating a straight-line tracklet is biased.** The error is up to 0.1″ at 2 AU and 0.5–0.6″ for
@@ -178,7 +271,8 @@ writes `r` in the `delta_au` column for reference.
 - **The curvature is signal, not error.** The MPC fits orbits from the station's position (W84), so a line
   through the reported points isn't expected to fit.
 - **Single-night distances work.** The 2-body short-arc fit gives distances good to ~1–2% for objects
-  within ~1 AU at SNR ≳ 50, and ~15% at 2 AU and SNR ~12.
+  within ~1 AU at SNR ≳ 50, and ~15% at 2 AU and SNR ~12. See the reach section above for the general
+  scaling.
 
 Not checked:
 - **The example has no identification, so no ephemeris comparison.**
@@ -206,6 +300,8 @@ python plot_line_deviation.py deep-decam-A0c-ccd29-20190403-VR_11.csv \
 python plot_line_deviation.py deep-decam-A1a-ccd20-20210516-VR_13.csv \
     --truth deep-decam-A1a-ccd20-20210516-VR_13_truth_injected.csv --truth-distance fit \
     --title "deep-decam-A1a-ccd20-20210516-VR result 13 = synthetic asteroid 4478565 (truth: injected positions)"
+# reach figure (about 5 min on 1 CPU; printed output saved as reach.txt)
+python reach.py
 ```
 
 This needs astropy, matplotlib and scipy, all in the project's `.venv`. IERS auto-download is
