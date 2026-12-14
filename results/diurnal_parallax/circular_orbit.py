@@ -41,6 +41,11 @@ RESULTS = [
      # and osculating heliocentric elements (ecliptic J2000)
      dict(Delta=0.49461, R=1.46460, a=1.86600, e=0.45999, i=8.853, source="JPL Horizons")),
     ("synthetic 4478565", "deep-decam-A1a-ccd20-20210516-VR_13.csv", "deep-decam-A1a-ccd20-20210516-VR_13_truth_injected.csv"),
+    # 20190602 A1a: within 1 deg of opposition, inside Ivezic et al.'s calibration range
+    ("2019 LP27", "deep-decam-A1a-ccd37-20190602-VR_5.csv",
+     # JPL Horizons at the fit's mean time (MJD 58637.11010 UTC); near aphelion (true anomaly 158 deg)
+     dict(Delta=1.07144, R=2.08563, a=2.760950274e8 / 1.495978707e8, e=0.14345, i=20.436, source="JPL Horizons")),
+    ("synthetic 2221093", "deep-decam-A1a-ccd58-20190602-VR_2.csv", "deep-decam-A1a-ccd58-20190602-VR_2_truth_injected.csv"),
 ]
 
 
@@ -187,11 +192,13 @@ if __name__ == "__main__":
 
     # ---- figure: implied vs circular speed along the line of sight ----
     C = {"par": "#257de0", "circ": "#f47230", "truth": "#00b894", "text": "#3a3a3a", "grey": "#8a8a8a"}
-    fig, axes = plt.subplots(2, 3, figsize=(16, 10), constrained_layout=True)
+    fig, axes = plt.subplots(3, 3, figsize=(16, 15), constrained_layout=True)
+    # rows: the three 20190402 results; the two at phi 16-25 deg with truth; the two near opposition (20190602)
+    slots = [0, 1, 2, 3, 4, 6, 7]
     axes = axes.ravel()
-    for ax in axes[len(summary):]:
-        ax.set_visible(False)
-    axes = axes[:len(summary)]
+    for k, ax in enumerate(axes):
+        ax.set_visible(k in slots[:len(summary)])
+    axes = axes[slots[:len(summary)]]
     for ax, s in zip(axes, summary):
         D = np.logspace(-2, np.log10(8), 800)
         vi, vc = speeds(s["p"], *s["frame"], D)
@@ -218,7 +225,7 @@ if __name__ == "__main__":
         ax.grid(color="#ececec", lw=0.6, which="both")
         for sp in ("top", "right"):
             ax.spines[sp].set_visible(False)
-    for ax in axes[::3]:
+    for ax in axes[[0, 3, 5]]:
         ax.set_ylabel("heliocentric speed (km/s)")
     handles, labels = [], []
     for ax in axes:
