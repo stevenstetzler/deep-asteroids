@@ -1,0 +1,18 @@
+101 centroids over 4.22 h; transit at 1.17 h (hour angle -1.18 to +3.05 h); median SNR 7.2
+  line  chi2/dof  east 0.793   north 0.804   (chi2 78.5, 79.6)
+  four  chi2/dof  east 0.794   north 0.806   (chi2 78.6, 79.8)
+  quad  chi2/dof  east 0.780   north 0.701   (chi2 76.5, 68.7)
+  sa    chi2/dof  east 0.733   north 0.703   (chi2 71.8, 68.9)
+  median errors east 0.1538", north 0.1305"; kept 101 of 101 unflagged centroids; clipped (MJD TAI, robust sigmas): []
+  2-body (topocentric): D = 1.8882 +- 0.4545 (formal) +- 0.4545 (x 1.00) AU   dD/dt = -0.00579 AU/day   chi2 140.7/196
+  distance held at 100 AU (no parallax; other 5 parameters refitted): delta chi2 +16.7
+  2-body, geocentric observer, distance free (no diurnal parallax): D = 0.0452 AU, chi2 155.8 (delta chi2 vs topocentric +15.2; can fall into a spurious near solution)
+  rotation-only line + parallax (earlier model): D = 1.8679 +- 0.4491 AU
+  ra: 2-body model's deviation from the single line: -0.035 to +0.107 arcsec
+  dec: 2-body model's deviation from the single line: -0.048 to +0.133 arcsec
+  ra: 4 measurements about four: chi2 3.97; offsets (mas) [ 19.7 -14.5 -39.9  37.8], errors (mas) [24.6 23.1 31.5 32.9]
+  ra: 4 measurements about sa: chi2 0.23; offsets (mas) [ 3.6 -4.3 -3.3 13.1], errors (mas) [24.6 23.1 31.5 32.9]
+  dec: 4 measurements about four: chi2 8.72; offsets (mas) [ 23.6 -17.6 -47.5  62.3], errors (mas) [21.9 21.9 26.  32.9]
+  dec: 4 measurements about sa: chi2 1.64; offsets (mas) [-10.   23.9 -11.3   8. ], errors (mas) [21.9 21.9 26.  32.9]
+  4 measurements x 2 axes about the 2-body fit: chi2 1.86 for 2 dof (8 values, 6 parameters), p = 0.39
+wrote deep-decam-A0b-ccd41-20190402-VR_49_line_deviation.png

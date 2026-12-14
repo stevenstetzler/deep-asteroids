@@ -1,0 +1,55 @@
+
+=== example #24 (unidentified): 103 exposures; phi +25.0 deg from opposition, beta +0.4 deg, elongation 155.0 deg; rate 0.168 deg/day
+  circular roots (rotation-corrected): Delta 1.9253 R 2.8627 i 0.7, Delta 7.3971 R 8.3139 i 176.5
+  circular roots (no rotation correction): Delta 0.1001 R 1.0913, Delta 1.7475 R 2.6870, Delta 7.3338 R 8.2506
+  circular, raw: Delta 1.9252 (+0.0013/-0.0012)  R = a 2.8626 (+0.0013/-0.0012)  i 0.7 deg
+  circular, debiased (Ivezic App. B): R_best 3.075 +- 0.28 AU -> Delta_best 2.140 [1.857, 2.422]; a_best 2.860 +- 0.07 AU
+  parallax 2-body fit: Delta 1.9436 (+0.3089/-0.2959)  R 2.881 (+0.306/-0.292)  a -0.425 (+0.309/-1.139)  e 3.029 (+2.164/-1.886)  i 0.74 (+0.11/-0.10)   (best fit a -0.686 e 2.869 i 0.74)
+
+=== snr_3 ccd42 #0 (unidentified): 103 exposures; phi +25.1 deg from opposition, beta +0.4 deg, elongation 154.9 deg; rate 0.196 deg/day
+  circular roots (rotation-corrected): Delta 2.4333 R 3.3653 i 25.5, Delta 4.1535 R 5.0763 i 64.7
+  circular roots (no rotation correction): Delta 0.1090 R 1.0994, Delta 2.1752 R 3.1093, Delta 4.1856 R 5.1083
+  circular, raw: Delta 2.4334 (+0.0026/-0.0026)  R = a 3.3653 (+0.0026/-0.0026)  i 25.5 deg
+  circular, debiased (Ivezic App. B): R_best 3.564 +- 0.28 AU -> Delta_best 2.634 [2.351, 2.915]; a_best 3.312 +- 0.07 AU
+  parallax 2-body fit: Delta 1.7906 (+0.2691/-0.2562)  R 2.729 (+0.266/-0.253)  a 3.121 (+2.554/-6.666)  e 0.675 (+0.574/-0.472)  i 16.92 (+3.18/-2.79)   (best fit a 3.019 e 0.331 i 16.72)
+
+=== snr_3 ccd41 #49 (unidentified): 101 exposures; phi +24.9 deg from opposition, beta +0.3 deg, elongation 155.1 deg; rate 0.157 deg/day
+  circular roots (rotation-corrected): Delta 2.2458 R 3.1806 i 1.7, Delta 7.8268 R 8.7439 i 169.5
+  circular roots (no rotation correction): Delta 0.0842 R 1.0767, Delta 2.0766 R 3.0130, Delta 7.7551 R 8.6721
+  circular, raw: Delta 2.2457 (+0.0023/-0.0020)  R = a 3.1805 (+0.0023/-0.0020)  i 1.7 deg
+  circular, debiased (Ivezic App. B): R_best 3.386 +- 0.28 AU -> Delta_best 2.453 [2.171, 2.735]; a_best 3.148 +- 0.07 AU
+  parallax 2-body fit: Delta 1.9143 (+0.4425/-0.4641)  R 2.852 (+0.438/-0.458)  a -0.317 (+4.666/-1.906)  e 1.311 (+1.549/-0.884)  i 1.31 (+0.89/-0.60)   (best fit a 3.097 e 0.087 i 1.26)
+
+=== 2019 GP3: 73 exposures; phi +24.4 deg from opposition, beta +2.6 deg, elongation 155.5 deg; rate 0.531 deg/day
+  circular roots (rotation-corrected): Delta 0.0227 R 1.0207 i 0.4, Delta 2.2443 R 3.1815 i 106.9
+  circular roots (no rotation correction): Delta 2.2428 R 3.1800
+  circular, raw: Delta 0.0227 (+0.0000/-0.0000)  R = a 1.0207 (+0.0000/-0.0000)  i 0.4 deg
+  circular, debiased (Ivezic App. B): R_best 1.153 +- 0.28 AU -> Delta_best 0.166 [-0.142, 0.461]; a_best 1.076 +- 0.07 AU
+  parallax 2-body fit: Delta 0.5012 (+0.0150/-0.0140)  R 1.471 (+0.014/-0.013)  a 2.232 (+0.309/-0.223)  e 0.556 (+0.058/-0.054)  i 8.93 (+0.32/-0.30)   (best fit a 2.233 e 0.556 i 8.94)
+  truth (JPL Horizons): Delta 0.4946  R 1.4646  a 1.866  e 0.460  i 8.85
+
+=== synthetic 4478565: 67 exposures; phi +15.8 deg from opposition, beta +1.1 deg, elongation 164.1 deg; rate 0.374 deg/day
+  circular roots (rotation-corrected): Delta 0.6451 R 1.6414 i 10.6, Delta 2.2629 R 3.2476 i 63.1
+  circular roots (no rotation correction): Delta 0.2107 R 1.2154, Delta 0.3499 R 1.3513, Delta 2.3058 R 3.2903
+  circular, raw: Delta 0.6451 (+0.0000/-0.0000)  R = a 1.6414 (+0.0000/-0.0000)  i 10.6 deg
+  circular, debiased (Ivezic App. B): R_best 1.823 +- 0.28 AU -> Delta_best 0.829 [0.545, 1.112]; a_best 1.700 +- 0.07 AU
+  parallax 2-body fit: Delta 0.8581 (+0.0065/-0.0067)  R 1.852 (+0.006/-0.007)  a 1.809 (+0.037/-0.026)  e 0.046 (+0.033/-0.014)  i 15.20 (+0.03/-0.03)   (best fit a 1.809 e 0.037 i 15.20)
+  truth (2-body fit of the noise-free injected positions): Delta 0.8694  R 1.8629  a 1.878  e 0.109  i 15.23
+
+=== 2019 LP27: 70 exposures; phi +1.0 deg from opposition, beta +0.9 deg, elongation 178.7 deg; rate 0.415 deg/day
+  circular roots (rotation-corrected): Delta 0.6001 R 1.6144 i 9.3, Delta 2.5342 R 3.5483 i 82.7
+  circular roots (no rotation correction): Delta 0.0682 R 1.0825, Delta 0.4459 R 1.4601, Delta 2.5553 R 3.5694
+  circular, raw: Delta 0.6001 (+0.0003/-0.0003)  R = a 1.6144 (+0.0003/-0.0003)  i 9.3 deg
+  circular, debiased (Ivezic App. B): R_best 1.794 +- 0.28 AU -> Delta_best 0.780 [0.500, 1.060]; a_best 1.673 +- 0.07 AU
+  parallax 2-body fit: Delta 1.1866 (+0.3110/-0.3243)  R 2.201 (+0.311/-0.324)  a 1.842 (+1.402/-3.843)  e 0.972 (+0.990/-0.649)  i 23.81 (+11.02/-8.55)   (best fit a 2.309 e 0.466 i 23.91)
+  truth (JPL Horizons): Delta 1.0714  R 2.0856  a 1.846  e 0.143  i 20.44
+
+=== synthetic 2221093: 74 exposures; phi +0.6 deg from opposition, beta +0.2 deg, elongation 179.4 deg; rate 0.392 deg/day
+  circular roots (rotation-corrected): Delta 1.2254 R 2.2397 i 25.2, Delta 1.8334 R 2.8477 i 46.2
+  circular roots (no rotation correction): Delta 0.0437 R 1.0580, Delta 1.0404 R 2.0547, Delta 1.8979 R 2.9121
+  circular, raw: Delta 1.2254 (+0.0001/-0.0001)  R = a 2.2397 (+0.0001/-0.0001)  i 25.2 deg
+  circular, debiased (Ivezic App. B): R_best 2.448 +- 0.28 AU -> Delta_best 1.433 [1.153, 1.713]; a_best 2.280 +- 0.07 AU
+  parallax 2-body fit: Delta 1.1736 (+0.0024/-0.0024)  R 2.188 (+0.002/-0.002)  a 2.233 (+0.008/-0.007)  e 0.122 (+0.013/-0.011)  i 23.71 (+0.07/-0.07)   (best fit a 2.234 e 0.123 i 23.71)
+  truth (2-body fit of the noise-free injected positions): Delta 1.1706  R 2.1849  a 2.223  e 0.106  i 23.62
+
+wrote /mmfs1/gscratch/dirac/stevengs/claude/deep-asteroids/results/diurnal_parallax/circular_orbit.png

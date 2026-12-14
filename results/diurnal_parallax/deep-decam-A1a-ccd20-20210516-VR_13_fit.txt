@@ -1,0 +1,22 @@
+67 centroids over 3.64 h; transit at None h (hour angle +1.12 to +4.78 h); median SNR 1011.7
+  line  chi2/dof  east 47032.757   north 10955.929   (chi2 3057129.2, 712135.4)
+  four  chi2/dof  east 48676.673   north 11425.978   (chi2 3163983.7, 742688.6)
+  quad  chi2/dof  east 394.799   north 50.465   (chi2 25267.1, 3229.8)
+  sa    chi2/dof  east 3.484   north 2.727   (chi2 223.0, 174.5)
+  median errors east 0.0009", north 0.0008"; kept 67 of 68 unflagged centroids; clipped (MJD TAI, robust sigmas): [(59351.33239, 28.8)]
+  2-body (topocentric): D = 0.8579 +- 0.0040 (formal) +- 0.0070 (x 1.76) AU   dD/dt = -0.00258 AU/day   chi2 397.5/128
+  distance held at 100 AU (no parallax; other 5 parameters refitted): delta chi2 +41386.8
+  2-body, geocentric observer, distance free (no diurnal parallax): D = 182.0990 AU, chi2 42569.1 (delta chi2 vs topocentric +42171.5; can fall into a spurious near solution)
+  rotation-only line + parallax (earlier model): D = 1.0756 +- 0.0054 AU
+  ra: 2-body model's deviation from the single line: -0.194 to +0.603 arcsec
+  dec: 2-body model's deviation from the single line: -0.085 to +0.189 arcsec
+  truth: delta column 0.9289 AU; noise-free 2-body fit of the truth track D = 0.8699 AU (rms 0.340 mas); using 0.8699 AU
+  fitted - truth = -0.0120 AU = -1.72 sigma (-1.4%)
+  ra: data about the aligned truth track: chi2 210.5 for 65 dof
+  dec: data about the aligned truth track: chi2 158.8 for 65 dof
+  ra: 4 measurements about four: chi2 2538952.74; offsets (mas) [  97.4 -153.1 -105.9  438.1], errors (mas) [0.2 0.2 0.3 0.4]
+  ra: 4 measurements about sa: chi2 17858.00; offsets (mas) [ 6.9 12.  26.4  3.9], errors (mas) [0.2 0.2 0.3 0.4]
+  dec: 4 measurements about four: chi2 560256.19; offsets (mas) [ 48.7 -74.9 -44.4 151.3], errors (mas) [0.2 0.2 0.2 0.3]
+  dec: 4 measurements about sa: chi2 4909.92; offsets (mas) [6.6 7.  8.1 0.6], errors (mas) [0.2 0.2 0.2 0.3]
+  4 measurements x 2 axes about the 2-body fit: chi2 22767.91 for 2 dof (8 values, 6 parameters), p = 0.00
+wrote deep-decam-A1a-ccd20-20210516-VR_13_line_deviation.png
