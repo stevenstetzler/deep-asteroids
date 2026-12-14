@@ -34,6 +34,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 KMS = (u.au / u.day).to(u.km / u.s)
 RESULTS = [
     ("example #24 (unidentified)", "deep-decam-A0b-ccd41-20190402-VR_24.csv", None),
+    ("snr_3 ccd42 #0 (unidentified)", "deep-decam-A0b-ccd42-20190402-VR_0.csv", None),
+    ("snr_3 ccd41 #49 (unidentified)", "deep-decam-A0b-ccd41-20190402-VR_49.csv", None),
     ("2019 GP3", "deep-decam-A0c-ccd29-20190403-VR_11.csv",
      # JPL Horizons at the fit's mean time (MJD 58577.32248 UTC): observer distance from W84, heliocentric distance,
      # and osculating heliocentric elements (ecliptic J2000)
@@ -143,7 +145,8 @@ if __name__ == "__main__":
         mc_c = []
         for q in draws:
             s = circular(q, O, VO, S, VS, grid=np.logspace(np.log10(c_main["Delta"]) - 0.3, np.log10(c_main["Delta"]) + 0.3, 200))
-            mc_c.append((s[0]["Delta"], s[0]["R"]) if len(s) == 1 else (np.nan, np.nan))
+            s = min(s, key=lambda x: abs(np.log(x["Delta"] / c_main["Delta"])), default=None)  # the root that moved from c_main
+            mc_c.append((s["Delta"], s["R"]) if s else (np.nan, np.nan))
         mc_c = np.array(mc_c)
         R_app = c_main["R"]
         R_best = R_app * (1.16 - 0.03 * R_app)
@@ -184,7 +187,11 @@ if __name__ == "__main__":
 
     # ---- figure: implied vs circular speed along the line of sight ----
     C = {"par": "#257de0", "circ": "#f47230", "truth": "#00b894", "text": "#3a3a3a", "grey": "#8a8a8a"}
-    fig, axes = plt.subplots(1, 3, figsize=(16, 5.2), constrained_layout=True)
+    fig, axes = plt.subplots(2, 3, figsize=(16, 10), constrained_layout=True)
+    axes = axes.ravel()
+    for ax in axes[len(summary):]:
+        ax.set_visible(False)
+    axes = axes[:len(summary)]
     for ax, s in zip(axes, summary):
         D = np.logspace(-2, np.log10(8), 800)
         vi, vc = speeds(s["p"], *s["frame"], D)
@@ -211,7 +218,8 @@ if __name__ == "__main__":
         ax.grid(color="#ececec", lw=0.6, which="both")
         for sp in ("top", "right"):
             ax.spines[sp].set_visible(False)
-    axes[0].set_ylabel("heliocentric speed (km/s)")
+    for ax in axes[::3]:
+        ax.set_ylabel("heliocentric speed (km/s)")
     handles, labels = [], []
     for ax in axes:
         for h, lab in zip(*ax.get_legend_handles_labels()):

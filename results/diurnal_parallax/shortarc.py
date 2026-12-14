@@ -101,6 +101,18 @@ class ShortArc:
         self.dof = 2 * n - 6
         return self.p, self.cov
 
+    def chi2_at(self, D):
+        """chi2 with the distance held at D and the other 5 parameters refitted (start from self.p).
+        chi2_at(100) - self.chi2 tests 1/D = 0, i.e. whether the track shows any parallax at all."""
+        free = [0, 1, 3, 4, 5]
+
+        def r(q):
+            pp = self.p.copy()
+            pp[free], pp[2] = q, D
+            return self.resid(pp)
+        q = least_squares(r, self.p[free], x_scale=[1e-6, 1e-6, 1e-4, 1e-4, 1e-3], method="lm", xtol=1e-14, ftol=1e-14)
+        return 2 * q.cost
+
 
 OBLIQUITY = np.radians(23.4392911)  # J2000 mean obliquity: equatorial -> ecliptic
 

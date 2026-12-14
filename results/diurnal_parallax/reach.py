@@ -75,7 +75,9 @@ if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "reach.png")
     nights = {"example #24": ("deep-decam-A0b-ccd41-20190402-VR_24.csv", 1.949, 0.300),
               "2019 GP3": ("deep-decam-A0c-ccd29-20190403-VR_11.csv", 0.5019, 0.0146),
-              "synthetic 4478565": ("deep-decam-A1a-ccd20-20210516-VR_13.csv", 0.8579, 0.0070)}
+              "synthetic 4478565": ("deep-decam-A1a-ccd20-20210516-VR_13.csv", 0.8579, 0.0070),
+              "snr_3 ccd42 #0": ("deep-decam-A0b-ccd42-20190402-VR_0.csv", 1.7913, 0.2561),
+              "snr_3 ccd41 #49": ("deep-decam-A0b-ccd41-20190402-VR_49.csv", 1.8882, 0.4545)}
     meas = {}
     print("check: S_eff of each measured night vs a simulated night with the same geometry")
     for name, (path, D, sD) in nights.items():
@@ -113,9 +115,15 @@ if __name__ == "__main__":
         ax.text(9.5, y * 1.08, lab, color=C_text, fontsize=9, ha="right")
     for name, g in meas.items():
         ax.plot(g["D"], g["frac"], "o", ms=8, color=C_text, mec="white", mew=1.5, zorder=5)
-        left = name.startswith("example")
-        ax.annotate(f"{name}\n(own night; σ_eff {g['sig_eff']:.2g}\")", (g["D"], g["frac"]), textcoords="offset points",
-                    xytext=(-8, 6) if left else (7, -16), ha="right" if left else "left", fontsize=8, color=C_text)
+        # the three ~1.9 AU nights sit close together: label them in the empty lower right, with leader lines
+        stack = {"snr_3 ccd41 #49": 0.05, "example #24": 0.028, "snr_3 ccd42 #0": 0.0155}
+        text = f"{name}\n(own night; σ_eff {g['sig_eff']:.2g}\")"
+        if name in stack:
+            ax.annotate(text, (g["D"], g["frac"]), xytext=(3.0, stack[name]), va="center", fontsize=8, color=C_text,
+                        arrowprops=dict(arrowstyle="-", color="#8a8a8a", lw=0.7, shrinkA=2, shrinkB=4, relpos=(0, 0.5)))
+        else:
+            ax.annotate(text, (g["D"], g["frac"]), textcoords="offset points", xytext=(7, -16), fontsize=8,
+                        color=C_text)
     ax.set(xscale="log", yscale="log", xlim=(0.05, 10), ylim=(0.002, 1.5), xlabel="distance from the observer D (AU)",
            ylabel="fractional distance error σ_D / D")
     ax.legend(title="per-exposure error", frameon=False, fontsize=9, title_fontsize=9, loc="upper left")
@@ -135,7 +143,8 @@ if __name__ == "__main__":
         a = g["angle"] % 180
         ax.plot(g["H0"], a, "o", ms=8, color="#f47230", mec="white", mew=1.5, zorder=5)
         ax.annotate(f"{name}: {g['S']:.3f}\"\n(δ {g['dec']:+.0f}°, {g['span']:.1f} h)", (g["H0"], a),
-                    textcoords="offset points", xytext=(7, 3), fontsize=8, color=C_text,
+                    textcoords="offset points", xytext=(-7, -22) if name.startswith("example") else (7, 3),
+                    ha="right" if name.startswith("example") else "left", fontsize=8, color=C_text,
                     bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.8))
     ax.set(xlabel="hour angle at the middle of the night H₀ (h)",
            ylabel="axis of motion (degrees from east toward north, mod 180)", yticks=range(0, 181, 30))

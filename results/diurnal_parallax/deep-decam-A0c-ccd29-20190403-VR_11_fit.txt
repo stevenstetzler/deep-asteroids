@@ -5,7 +5,8 @@
   sa    chi2/dof  east 2.973   north 2.736   (chi2 208.1, 191.5)
   median errors east 0.0381", north 0.0357"; kept 73 of 73 unflagged centroids; clipped (MJD TAI, robust sigmas): []
   2-body (topocentric): D = 0.5019 +- 0.0086 (formal) +- 0.0146 (x 1.69) AU   dD/dt = +0.00418 AU/day   chi2 399.7/140
-  2-body, geocentric observer (no diurnal parallax): chi2 3490.6 (delta chi2 vs topocentric +3090.9)
+  distance held at 100 AU (no parallax; other 5 parameters refitted): delta chi2 +3060.9
+  2-body, geocentric observer, distance free (no diurnal parallax): D = 887.4873 AU, chi2 3490.6 (delta chi2 vs topocentric +3090.9; can fall into a spurious near solution)
   rotation-only line + parallax (earlier model): D = 0.5541 +- 0.0100 AU
   ra: 2-body model's deviation from the single line: -0.154 to +0.513 arcsec
   dec: 2-body model's deviation from the single line: -0.115 to +0.292 arcsec

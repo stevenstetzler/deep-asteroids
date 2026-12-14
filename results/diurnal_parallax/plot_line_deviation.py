@@ -148,8 +148,10 @@ for mm in models:
 print(f"  median errors east {np.median(sra):.4f}\", north {np.median(sdec):.4f}\"; kept {n} of {n_found} unflagged "
       f"centroids; clipped (MJD TAI, robust sigmas): {clipped}")
 print(f"  2-body (topocentric): D = {D:.4f} +- {sD_formal:.4f} (formal) +- {sD:.4f} (x {scale:.2f}) AU   dD/dt = {p[5]:+.5f} AU/day   chi2 {sa.chi2:.1f}/{sa.dof}")
-print(f"  2-body, geocentric observer (no diurnal parallax): chi2 {geo.chi2:.1f} (delta chi2 vs topocentric "
-      f"{geo.chi2 - sa.chi2:+.1f})")
+print(f"  distance held at 100 AU (no parallax; other 5 parameters refitted): delta chi2 "
+      f"{sa.chi2_at(100.0) - sa.chi2:+.1f}")
+print(f"  2-body, geocentric observer, distance free (no diurnal parallax): D = {geo.p[2]:.4f} AU, chi2 {geo.chi2:.1f} "
+      f"(delta chi2 vs topocentric {geo.chi2 - sa.chi2:+.1f}; can fall into a spurious near solution)")
 print(f"  rotation-only line + parallax (earlier model): D = {prot[2]:.4f} +- {np.sqrt(crot[2, 2]):.4f} AU")
 for k in Y:
     dev = models["sa"][k] - models["line"][k]
