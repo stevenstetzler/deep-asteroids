@@ -460,6 +460,112 @@ How to read the figure:
   the circular solution is a reasonable fallback or prior. Where the two disagree by much more than
   parallax's error, as for 2019 GP3, that flags a non-main-belt orbit.
 
+## Ephemeris survey: 1,980 objects on 5 nights (`ephemeris_survey.py`, `horizons_check.py`)
+
+The seven re-measured objects above show the methods work; they don't give an error distribution.
+Re-measuring hundreds of tracklets would cost hours of photometry, so this survey uses the deep-db
+ephemerides directly and predicts the error from a calibrated per-exposure noise model.
+
+### Method
+
+1. **Objects.** Every mpchecker or synthetic object crossmatched to a search result (mean separation
+   < 1″) on 5 nights chosen to span the angle from opposition φ and the night length:
+
+   | night | field | φ | span | exposures | objects (mpchecker / synthetic) |
+   |---|---|---|---|---|---|
+   | 20190602 | A1a | +0.4° | 4.0 h | 96 | 338 (194 / 144) |
+   | 20210903 | B1f | +12° | 2.5 h | 61 | 374 (243 / 131) |
+   | 20190507 | A0b | −9° | 3.5 h | 86 | 408 (255 / 153) |
+   | 20190928 | B1c | −14° | 3.9 h | 96 | 416 (244 / 172) |
+   | 20190402 | A0b | +25° | 4.2 h | 103 | 444 (287 / 157) |
+
+   Only on-chip ephemeris rows are used (≥ 20 exposures over ≥ 1 h).
+2. **Truth.** A noise-free 2-body short-arc fit (topocentric, CTIO) to the ephemeris positions
+   (`mpchecker_ephemeris` or `synthetic_object_ephemeris` ra/dec). Every fit has rms < 1 mas. It gives
+   the true Δ, the rates and motion axis, and the heliocentric orbit (R, a, e, i) for the circular
+   comparison. deep-db doesn't store Δ or elements for mpchecker objects, which is why this step is
+   needed.
+3. **Error model**, calibrated on the 7 re-measured objects (scatter about 0.25 dex):
+   SNR = 5 × 10^(−0.4 (m − 24.35)) with m = the result's median magnitude, and σ = k / SNR per
+   exposure. k = 0.85 for synthetics (injected untrailed); for real objects k = max(0.85, 0.3 + 0.75 L)
+   where L = rate (deg/day) × 5″ is the trail length in a 120 s exposure. A second scenario adds a
+   0.05″ floor in quadrature (2019 GP3 needed one; the others didn't).
+4. **Parallax.** Fisher σ(1/D) of the 6-parameter fit at the true geometry, and 10 noisy fits per
+   object (Gaussian noise at the model σ) to check it. Significance is Δχ² of the fit with D held at
+   100 AU.
+5. **Circular method.** Ivezić et al. (2001), lowest-inclination root, raw and with the App. B debias,
+   from the noise-free positions (its error here is the method's bias, not noise).
+
+`analyze` takes about 5 min on 32 CPUs (`sbatch ephemeris_survey.sbatch`).
+
+### Check against Horizons
+
+deep-db's mpchecker positions are full precision, so the fitted truth should match JPL Horizons. Five
+mpchecker objects per night (min, quartiles and max of D) were fetched from Horizons at W84 (one
+request at a time), and the fitted D and elements compared (`horizons_check.txt`):
+
+- **All 23 objects within 5 AU agree:** D within 0.07%, a, e and i within ~0.001.
+- Position offsets are constant (rms ≤ 0.6 mas). They reach 274 mas for the NEO 2021 PM4 at 0.134 AU,
+  probably from an older orbit in mpchecker.
+- **Distant objects:** D still agrees (2010 PP81 36.81 vs 36.83 AU; 2019 QO110 44.11 vs 43.94 AU), but
+  one-night elements fail (2019 QO110 e = 1.56 vs 0.04). Distance is fine; orbits are not.
+
+### Results
+
+D < 10 AU, medians. "Parallax" is σ_D/D from the model σ; "circular" is |error| after debiasing.
+
+| night | φ | S_eff | mpchecker parallax | + 0.05″ floor | circular | synthetic parallax | + floor | circular |
+|---|---|---|---|---|---|---|---|---|
+| 20190602 A1a | +0.4° | 0.080 | 2.7% | 12.2% | 11.3% | 32.5% | 42.6% | 12.4% |
+| 20210903 B1f (2.5 h) | +12° | 0.027 | 8.2% | 40.9% | 18.6% | 46.2% | 91.5% | 10.8% |
+| 20190507 A0b | −9° | 0.035 | 8.3% | 30.4% | 8.7% | 34.1% | 78.2% | 10.3% |
+| 20190928 B1c | −14° | 0.063 | 3.1% | 14.4% | 14.4% | 43.2% | 55.5% | 11.0% |
+| 20190402 A0b | +25° | 0.103 | 3.2% | 10.8% | 16.2% | 19.2% | 27.8% | 12.1% |
+| **all** | | 0.056 | **4.6%** | **18.5%** | **13.3%** | **30.0%** | **48.2%** | **11.4%** |
+
+74% of mpchecker objects get parallax distances better than 10% (18% with the floor); the circular
+method does that for 39%. Synthetics are fainter (σ ≈ 0.03–0.07″ vs 0.01–0.02″), so only 23% do.
+
+By true distance (all objects):
+
+| D | N | parallax | > 3σ | circular raw | circular debiased | no circular root |
+|---|---|---|---|---|---|---|
+| < 1 AU | 68 | 2.2% | 100% | 80% | 106% | 13% |
+| 1–2 AU | 945 | 4.4% | 95% | 15.9% | 16.8% | 5% |
+| 2–3.5 AU | 566 | 13.4% | 73% | 13.2% | 8.4% | 8% |
+| 3.5–10 AU | 269 | 44% | 40% | 9.9% | 9.4% | 8% |
+| > 10 AU | 132 | — | 0% | — | — | 99% |
+
+By true eccentricity (D < 10 AU), the circular method's error grows with e: debiased 9.2% for
+e < 0.1 (raw 6.3%: the debias hurts circular orbits), 11.4% for 0.1–0.2, 15.6% for 0.2–0.3 and 16.8%
+above. Parallax doesn't depend on e except through brightness and distance.
+
+The noisy fits confirm the Fisher errors: pull rms 0.93–1.07 and bias ≈ 0 wherever the distance is
+measured (> 3σ). Where it isn't, the fits wander to large D and the pulls grow, as expected.
+
+![ephemeris survey](ephemeris_survey.png)
+
+(a) Parallax σ_D/D vs D; (b) circular-method debiased |error| vs D; (c) circular error vs e;
+(d) S_eff vs motion axis, by night.
+
+### What it means
+
+- **Parallax wins for bright and nearby objects.** Inside 2 AU it gives a median 4% against the
+  circular method's ~17%, and it is the only method that works below 1 AU, where the circular
+  method is off by ~100%.
+- **The circular method wins for faint and distant objects** (2–10 AU, or synthetics at SNR ≲ 10), where
+  parallax runs out of signal. Its ~10–15% bias is roughly independent of φ out to 25° (debiased median
+  12% at φ = 0.4°, 15.5% at 25°), and it fails beyond ~10 AU.
+- **Night length matters most.** The 2.5 h night (20210903) has a third of the usable curvature
+  (S_eff 0.027 vs ~0.08) and three times the parallax error of the 4 h nights. 20190507 is short in
+  effective curvature too (0.035) despite 3.5 h; S_eff depends on hour-angle coverage and motion axis,
+  not only on the span.
+- **The per-exposure floor is the main unknown.** With a 0.05″ floor the mpchecker median rises from
+  4.6% to 18.5% and parallax loses to the circular method on most nights. Measuring the floor on more
+  re-measured tracklets would settle which case applies.
+- **Combine them.** Report the parallax distance when it is significant, use the circular solution as a
+  prior otherwise, and flag a disagreement beyond the parallax error as a likely non-main-belt orbit.
+
 ## Consequences for #51 / #52
 
 - **Interpolating a straight-line tracklet is biased.** The error is up to 0.1″ at 2 AU and 0.5–0.6″ for
@@ -488,8 +594,8 @@ How to read the figure:
 
 Not checked:
 - **The example has no identification, so no ephemeris comparison.**
-- **Only one synthetic and one known object were tested.** This shows the method works; it doesn't
-  measure its error distribution.
+- **Only a few objects were re-measured.** The ephemeris survey above predicts the error distribution
+  from a calibrated noise model; it isn't a measured distribution.
 
 ## Reproduce
 
@@ -539,6 +645,15 @@ python reach.py
 python circular_orbit.py
 # angle from opposition of every night/field in deep-db (output field_opposition.csv / .txt)
 python field_opposition.py > field_opposition.txt
+# ephemeris survey: truth fits, then the analysis (about 5 min on 32 CPUs; submit from this directory),
+# then the summary tables and figure (printed output saved as ephemeris_survey.txt)
+python ephemeris_survey.py objects
+sbatch ephemeris_survey.sbatch            # or: python ephemeris_survey.py analyze
+python ephemeris_survey.py plot > ephemeris_survey.txt
+# Horizons check (one request at a time; printed output saved as horizons_check.txt)
+python horizons_check.py select
+python horizons_check.py fetch
+python horizons_check.py compare > horizons_check.txt
 ```
 
 This needs astropy, matplotlib and scipy, all in the project's `.venv`. IERS auto-download is
