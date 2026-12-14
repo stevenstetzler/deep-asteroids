@@ -179,3 +179,9 @@ Findings, written up in PR #52:
 - The per-point errors describe the scatter (χ²/dof about 1).
 - The 4 fit-interpolated points claim 0.008–0.02″, but they come from a single 2-parameter fit.
 - The motion is measurably curved: up to about 0.12–0.14″ off a straight line over 4.2 h.
+- `plot_line_deviation.py` plots the residuals against time about one line, four lines and a quadratic
+  (`deep-decam-A0b-ccd41-20190402-VR_24_line_deviation.png`). It also fits a line plus CTIO's diurnal
+  parallax, with one shared 1/distance for RA and Dec. That model explains the curvature: it fits as well
+  as separate quadratics with one fewer parameter, and gives a distance of 1.98 AU (1.72–2.33 AU),
+  i.e. Earth's rotational reflex motion (Heinze & Metchev 2015, AJ 150, 124; Fernandes et al. 2026,
+  PSJ 7, 76).
