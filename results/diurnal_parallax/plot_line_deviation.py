@@ -3,11 +3,10 @@ residuals against time: (a) about a straight line fitted to the 4 per-quarter me
 line + parallax model. See README.md in this directory for the method and results.
 
 - **Per-quarter measurements** (PR #52's reporting scheme B). The sequence is split into 4 quarters. Each
-  quarter's per-exposure centroids are fitted with a weighted line, evaluated at the quarter's
-  inverse-variance-weighted mean time. That equals the quarter's weighted-mean position, so it doesn't
-  depend on the fitted rate.
+  quarter's per-exposure centroids are fitted with a weighted line, evaluated at the mid-time of the
+  quarter's middle exposure (a real exposure time), with the error from that fit's covariance.
 - **Straight line.** The line through the 4 measurements matches a line through all exposures to within
-  0.0002", so it is drawn once.
+  0.003", so it is drawn once.
 - **Line + parallax.** A per-axis offset and rate, plus k times CTIO's geocentric position projected on
   the sky's east/north unit vectors, with k = 1/distance shared by RA and Dec. This tests whether Earth's
   rotation explains the track's curvature (Heinze & Metchev 2015, AJ 150, 124, Sect. 5.2-5.3; Fernandes
@@ -77,10 +76,16 @@ for k in Y:
     y, s = Y[k], S[k]
     p, _ = wlsq(line(h), y, s)
     models["line"][k] = line(h) @ p
-    W = 1 / s**2
-    tq = np.array([np.sum(W[i] * h[i]) / np.sum(W[i]) for i in segs])
-    yq = np.array([np.sum(W[i] * y[i]) / np.sum(W[i]) for i in segs])
-    eq = np.array([1 / np.sqrt(np.sum(W[i])) for i in segs])
+    # Each quarter is reported at its middle exposure's real mid-time (index len // 2): the quarter's own
+    # weighted line, evaluated there, with the error from that fit's covariance.
+    tq, yq, eq = [], [], []
+    for i in segs:
+        tm = h[i][len(i) // 2]
+        pq, cq = wlsq(line(h[i] - tm), y[i], s[i])
+        tq.append(tm)
+        yq.append(pq[0])
+        eq.append(np.sqrt(cq[0, 0]))
+    tq, yq, eq = map(np.array, (tq, yq, eq))
     quarters[k] = (tq, yq, eq)
     p, _ = wlsq(line(tq), yq, eq)
     models["four"][k] = line(h) @ p
@@ -140,6 +145,7 @@ for col, k in enumerate(("ra", "dec")):
                     label=f"line + diurnal parallax, D = {1 / k_inv:.2f} AU (zero line, bottom row)")
         chi2_q = float(np.sum(((yq - model_q) / eq) ** 2))
         dof_q = {"four": "2 dof", "par": "2 + 2 values, 3 dof jointly"}.get(m, "")
+        print(f"  {k}: 4 measurements about {m}: chi2 {chi2_q:.2f}")
         ax.text(0.01, 0.97, f"{label}\nexposures: χ²/dof = {chi2[m][k] / dof[m][k]:.2f};  "
                 f"4 measurements: χ² = {chi2_q:.1f}" + (f" ({dof_q})" if m == "four" else ""),
                 transform=ax.transAxes, va="top", fontsize=9, color=C["text"])

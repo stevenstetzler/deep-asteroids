@@ -30,12 +30,12 @@ produced it.
 - **Positions.** Centroids become tangent-plane offsets in arcsec about the mean position. The RA
   offset includes cos(dec).
 - **The 4 measurements.** The sequence is split into quarters of 26/26/26/25 exposures. Each quarter
-  is fitted with a weighted straight line, evaluated at the quarter's inverse-variance-weighted mean
-  time. At that time the fitted position equals the quarter's weighted-mean position, independent of
-  the fitted rate, and its error is that of a weighted mean (about 0.015″). These are the per-quarter
-  measurements PR #52 proposes to report (its option B).
+  is fitted with a weighted straight line, evaluated at the TAI mid-time of the quarter's middle
+  exposure (index ⌊N/2⌋). That is a real exposure time, so nothing is extrapolated. The error comes from
+  the fit's covariance at that time: 0.014–0.021″. These are the per-quarter measurements PR #52
+  reports (its option B).
 - **Straight line.** A weighted line is fitted to the 4 measurements. It is the same as a line fitted
-  to all 103 exposures, to within 0.0002″.
+  to all 103 exposures, to within 0.003″.
 - **Line + diurnal parallax.** A ground-based observer at geocentric position **r_obs** sees an object
   at distance D displaced by −(**r_obs**·**ê**)/D east and −(**r_obs**·**n̂**)/D north. Here **ê**
   and **n̂** are the sky's east and north unit vectors at the field. **r_obs** is astropy's GCRS
@@ -50,10 +50,10 @@ produced it.
 |---|---|---|
 | exposures about a straight line, χ²/dof | 1.01 | 1.06 |
 | exposures about line + parallax, χ²/dof | 0.83 | 0.80 |
-| the 4 measurements about a straight line, χ² (2 dof) | 6.6 (p = 0.04) | 19.7 (p = 5×10⁻⁵) |
-| the 4 measurements about line + parallax, χ² | 2.4 | 0.2 |
+| the 4 measurements about a straight line, χ² (2 dof) | 7.4 (p = 0.02) | 18.7 (p = 9×10⁻⁵) |
+| the 4 measurements about line + parallax, χ² | 1.9 | 0.2 |
 
-- **The 4 measurements jointly** have χ² = 2.6 for 3 dof (8 values, 5 parameters) about line +
+- **The 4 measurements jointly** have χ² = 2.2 for 3 dof (p = 0.54) (8 values, 5 parameters) about line +
   parallax.
 - **Fitted distance:** 1/D = 0.505 ± 0.075 AU⁻¹, i.e. D = 1.98 AU. That is a main-belt distance,
   consistent with the object's motion of about 0.17°/day roughly 25° from opposition.
@@ -71,8 +71,8 @@ Not checked:
 ## Consequences
 
 - **A straight line is biased over a night.** Interpolating the find-asteroids straight-line tracklet
-  (`vra`, `vdec`, `ra_0`, `dec_0`) is off by up to about 0.1″ for this object, more than 5× the
-  ~0.015″ error of a per-quarter measurement, and more for nearer objects (the effect scales as 1/D).
+  (`vra`, `vdec`, `ra_0`, `dec_0`) is off by up to about 0.1″ for this object, 5–7× the
+  ~0.015–0.02″ error of a per-quarter measurement, and more for nearer objects (the effect scales as 1/D).
   An export should report measured positions, not points on the fitted line.
 - **Per-quarter measurements are unaffected.** Over a ~1 h quarter the curvature is about 0.01″.
 - **The curvature is signal, not error.** The MPC fits orbits from the reporting station's position
