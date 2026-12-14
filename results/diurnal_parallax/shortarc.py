@@ -100,3 +100,53 @@ class ShortArc:
         self.chi2 = 2 * best.cost
         self.dof = 2 * n - 6
         return self.p, self.cov
+
+
+OBLIQUITY = np.radians(23.4392911)  # J2000 mean obliquity: equatorial -> ecliptic
+
+
+def to_ecliptic(v):
+    c, s = np.cos(OBLIQUITY), np.sin(OBLIQUITY)
+    v = np.asarray(v, float)
+    return np.stack([v[..., 0], c * v[..., 1] + s * v[..., 2], -s * v[..., 1] + c * v[..., 2]], -1)
+
+
+def heliocentric_state(sa, p):
+    """Heliocentric position (AU) and velocity (AU/day), equatorial, of the fitted object at t0."""
+    from astropy.coordinates import get_body_barycentric_posvel
+    ra0, dec0, D, mua, mud, Ddot = p
+    u0 = unit(ra0, dec0)
+    e0, n0 = east_north(ra0, dec0)
+    ps, vs = get_body_barycentric_posvel("sun", Time(sa.t0, format="mjd", scale="utc"))
+    r = sa.O0 + D * u0 - ps.xyz.to_value(u.au)
+    v = sa.VO + Ddot * u0 + D * (mua * e0 + mud * n0) - vs.xyz.to_value(u.au / u.day)
+    return r, v
+
+
+def elements(r, v):
+    """Osculating heliocentric a (AU), e, i (deg, to the ecliptic) from an equatorial state."""
+    r, v = to_ecliptic(r), to_ecliptic(v)
+    R = np.linalg.norm(r)
+    a = 1 / (2 / R - v @ v / GM_SUN)
+    h = np.cross(r, v)
+    e = np.linalg.norm(np.cross(v, h) / GM_SUN - r / R)
+    return a, e, np.degrees(np.arccos(h[2] / np.linalg.norm(h)))
+
+
+def load_fit(path, clip=5.0):
+    """Unflagged centroids of a re-measured result, fitted with clipping as in plot_line_deviation.py.
+    Returns (ShortArc, p, cov scaled by sqrt(chi2/dof) when > 1, rows kept)."""
+    import csv
+    rows = sorted((r for r in csv.DictReader(open(path)) if r["found"] == "1" and r["centroid_flag"] == "0"),
+                  key=lambda r: float(r["mjd_tai"]))
+    while True:
+        f = lambda k: np.array([float(r[k]) for r in rows])  # noqa: E731
+        sa = ShortArc(Time(f("mjd_tai"), format="mjd", scale="tai"), f("centroid_ra_deg"), f("centroid_dec_deg"),
+                      f("centroid_ra_cosdec_err_arcsec"), f("centroid_dec_err_arcsec"))
+        p, cov = sa.fit()
+        n = len(rows)
+        z = sa.resid(p)
+        zz = np.maximum(np.abs(z[:n]), np.abs(z[n:])) / (1.4826 * np.median(np.abs(z)))
+        if zz.max() <= clip:
+            return sa, p, cov * max(1.0, sa.chi2 / sa.dof), rows
+        rows.pop(int(np.argmax(zz)))

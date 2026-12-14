@@ -248,6 +248,92 @@ per-exposure error its measured σ_D implies.
 - **Geometry matters as much as SNR.** A night that straddles transit, or an object whose motion crosses
   the parallax curvature, is worth several times more than an unlucky one.
 
+## Comparison with the circular-orbit method (Ivezić et al. 2001) (`circular_orbit.py`)
+
+SDSS saw each object for only ~5 minutes, which is far too short for parallax. Ivezić et al. (2001, AJ 122,
+2749, App. A–B, after Jedicke 1996) instead get a distance by assuming the orbit is circular.
+
+### Method
+
+From the position and angular rates alone, find the distance Δ along the line of sight at which some
+radial velocity dΔ/dt makes the heliocentric velocity exactly circular: v ⊥ r and |v|² = GM☉/R.
+- **Implementation:** that gives 2 equations in (Δ, dΔ/dt). It is the exact-geometry form of the paper's
+  4-equation system in (R, i, Ω, dΔ/dt), which the paper solves iteratively; i and Ω follow from r × v.
+  - **Inputs:** the position and rates at t₀ from our night fit. They are relative to CTIO's own velocity,
+    i.e. corrected for Earth's rotation, as in the paper.
+  - **Root choice:** when there are several roots, I keep the one with the lowest inclination. The
+    others here are at i > 60°.
+- **Debiasing (the paper's App. B):** R_best = R_app(1.16 − 0.03 R_app), with quoted scatter σ_R =
+  0.28 AU, and a_best = a_app(1.085 − 0.03 a_app), with σ_a = 0.07 AU. Δ_best is the distance along the
+  line of sight at R_best.
+- **Calibration range:** the debiasing was calibrated on objects within |φ| < 15° of opposition, mostly
+  main-belt. The paper says R is unreliable at larger φ. **Our three objects are all just outside that
+  range** (φ = +25°, +24°, +16°).
+
+![Circular-orbit vs diurnal-parallax distances](circular_orbit.png)
+
+How to read the figure:
+- **Black curve:** the heliocentric speed the measured rates imply at each trial distance.
+- **Grey dashed curve:** the circular speed at that heliocentric distance.
+- **Circular solutions:** where the two curves meet.
+- **Vertical lines:**
+  - blue: the parallax distance, with its ±1σ band;
+  - orange dotted: the debiased circular distance;
+  - green dashed: the truth.
+
+### Results
+
+Δ in AU, errors 1σ:
+
+| | diurnal parallax | circular, raw | circular, debiased (±0.28 AU in R) | truth |
+|---|---|---|---|---|
+| example #24 (φ = +25°) | **1.94 ± 0.30** | 1.925 | 2.14 (1.86–2.42) | – |
+| 2019 GP3 (φ = +24°; a 1.87, e 0.46) | **0.502 ± 0.015** | 0.023 | 0.17 (≤0–0.46) | 0.4946 |
+| synthetic 4478565 (φ = +16°; e ≈ 0.11) | **0.858 ± 0.007** | 0.645 | 0.83 (0.55–1.11) | 0.869 |
+
+- **Main-belt-like objects: the two methods agree.**
+  - **Example:** 1.93 vs 1.94 AU. The circular estimate is formally sharper; its real error is
+    eccentricity, ±0.28 AU in R.
+  - **Synthetic:** debiased circular 0.83 vs truth 0.87 AU (−5%). The raw value is −26%.
+- **Eccentric near-Earth object (2019 GP3, e = 0.46): the circular method fails.** No circular orbit
+  matches the observed motion near the true distance: there, the velocity that is perpendicular to r
+  is 13% slower than circular. The
+  low-inclination root is at 0.023 AU (debiased 0.17 AU), 3–20× too close. Diurnal parallax gets 0.502 ±
+  0.015 AU, because it doesn't assume anything about the orbit.
+- **The circular solution is ill-conditioned when the curves run nearly parallel.** For the synthetic
+  the two speeds differ by under 1 km/s from 0.01 to 1 AU, so a few percent of eccentricity moves the root
+  a long way.
+- **Earth's rotation matters for the circular method too.** If the rates are not corrected for CTIO's
+  ~0.4 km/s rotational velocity, the roots move:
+  - example: 1.93 → 1.75 AU;
+  - synthetic: 0.65 → 0.21 / 0.35 AU;
+  - 2019 GP3: the near root disappears.
+
+**One night's full 2-body state also gives elements,** but only a, e are hard to get:
+
+| | a | e | i |
+|---|---|---|---|
+| 2019 GP3, fit | 2.22 (+0.34/−0.21) | 0.55 ± 0.06 | 8.94 ± 0.32° |
+| 2019 GP3, Horizons | 1.866 | 0.460 | 8.85° |
+| synthetic, fit | 1.81 ± 0.03 | 0.05 (+0.03/−0.01) | 15.20 ± 0.03° |
+| synthetic, injected-track truth | 1.88 | 0.11 | 15.23° |
+
+- **Inclination is excellent.**
+- **a and e are biased by ~1.5–2σ.** They depend on dΔ/dt, which one night constrains only through the
+  small perspective acceleration.
+- **At the example's SNR, a and e are meaningless:** the best fit is hyperbolic. The synthetic's "truth"
+  a and e are themselves from a short-arc fit to its injected positions, so they are approximate.
+
+### What it means
+
+- **The circular method is a good main-belt prior** that needs no parallax.
+- **It is wrong exactly for the objects where a single-night distance matters most:** nearby, eccentric
+  NEOs.
+- **Diurnal parallax makes no orbital assumption** and was right in all three cases.
+- **They can be combined.** Where parallax is weak (beyond ~1.5 AU or at low SNR, see the reach section),
+  the circular solution is a reasonable fallback or prior. Where the two disagree by much more than
+  parallax's error, as for 2019 GP3, that flags a non-main-belt orbit.
+
 ## Consequences for #51 / #52
 
 - **Interpolating a straight-line tracklet is biased.** The error is up to 0.1″ at 2 AU and 0.5–0.6″ for
@@ -302,6 +388,8 @@ python plot_line_deviation.py deep-decam-A1a-ccd20-20210516-VR_13.csv \
     --title "deep-decam-A1a-ccd20-20210516-VR result 13 = synthetic asteroid 4478565 (truth: injected positions)"
 # reach figure (about 5 min on 1 CPU; printed output saved as reach.txt)
 python reach.py
+# circular-orbit comparison (about 2 min; printed output saved as circular_orbit.txt)
+python circular_orbit.py
 ```
 
 This needs astropy, matplotlib and scipy, all in the project's `.venv`. IERS auto-download is
