@@ -162,3 +162,20 @@ database now lives at `postgresql://$USER@localhost:55432/deep_asteroids` on the
 Postgres cluster, not the `.sqlite` file, going forward -- every number in `docs/results/README.md`
 was reproduced against it (`deep-asteroids summary --band VR`, `missed-objects --source mpc_linked`)
 before the switch.
+
+## Fit vs. per-point positional errors for the ADES export (#51)
+
+`publishing_uncertainty/` holds the re-measurement of the example ADES result
+(`deep-decam-A0b-ccd41-20190402-VR` result 24, `docs/examples/viz/result_20190402_ccd41_24/`) with the
+engine's SdssCentroid columns (#46):
+
+- `remeasure.py` re-runs `detect_and_measure` on every touched exposure and keeps the detection nearest the
+  tracklet's prediction. Its output for this result is `deep-decam-A0b-ccd41-20190402-VR_24.csv`.
+- `fit_vs_point_errors.py` compares the errors the 4 fit-interpolated export points would claim with the
+  measured per-point errors, tests 4 independent quarters of the sequence, and checks linear vs. quadratic
+  motion.
+
+Findings, written up in PR #52:
+- The per-point errors describe the scatter (χ²/dof about 1).
+- The 4 fit-interpolated points claim 0.008–0.02″, but they come from a single 2-parameter fit.
+- The motion is measurably curved: up to about 0.12–0.14″ off a straight line over 4.2 h.

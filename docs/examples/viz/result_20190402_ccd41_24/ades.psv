@@ -1,0 +1,20 @@
+# version=2022
+# observatory
+! mpcCode W84
+# submitter
+! name Steven Stetzler
+! institution Jet Propulsion Laboratory, California Institute of Technology
+# measurers
+! name S. Stetzler
+# telescope
+! name NSF Víctor M. Blanco 4-meter Telescope
+! design Reflector
+! aperture 4.0
+! detector CCD
+# software
+! astrometry LSST Science Pipelines
+permID|provID|trkSub|mode|stn|obsTime|ra|dec|astCat|mag|rmsMag|band|fltr|photCat
+||D0005Z6G|CCD|W84|2019-04-03T05:10:05.668Z|215.7798365|-13.8213455|Gaia3|23.36||r|VR|PS1_DR1
+||D0005Z6G|CCD|W84|2019-04-03T06:34:28.014Z|215.7703113|-13.8180222|Gaia3|23.36||r|VR|PS1_DR1
+||D0005Z6G|CCD|W84|2019-04-03T07:58:50.359Z|215.7607861|-13.8146989|Gaia3|23.36||r|VR|PS1_DR1
+||D0005Z6G|CCD|W84|2019-04-03T09:23:12.705Z|215.7512608|-13.8113756|Gaia3|23.36||r|VR|PS1_DR1
