@@ -1,0 +1,22 @@
+74 centroids over 3.95 h; transit at None h (hour angle -4.02 to -0.06 h); median SNR 314.6
+  line  chi2/dof  east 2918.882   north 1176.017   (chi2 210159.5, 84673.3)
+  four  chi2/dof  east 2921.943   north 1179.378   (chi2 210379.9, 84915.2)
+  quad  chi2/dof  east 57.575   north 3.983   (chi2 4087.8, 282.8)
+  sa    chi2/dof  east 0.632   north 0.748   (chi2 44.9, 53.1)
+  median errors east 0.0025", north 0.0023"; kept 74 of 75 unflagged centroids; clipped (MJD TAI, robust sigmas): [(58637.07435, 5.9)]
+  2-body (topocentric): D = 1.1737 +- 0.0024 (formal) +- 0.0024 (x 1.00) AU   dD/dt = -0.00182 AU/day   chi2 98.0/142
+  distance held at 100 AU (no parallax; other 5 parameters refitted): delta chi2 +228893.3
+  2-body, geocentric observer, distance free (no diurnal parallax): D = 0.0054 AU, chi2 214111.4 (delta chi2 vs topocentric +214013.5; can fall into a spurious near solution)
+  rotation-only line + parallax (earlier model): D = 1.1721 +- 0.0024 AU
+  ra: 2-body model's deviation from the single line: -0.422 to +0.135 arcsec
+  dec: 2-body model's deviation from the single line: -0.085 to +0.196 arcsec
+  truth: delta column 1.0597 AU; noise-free 2-body fit of the truth track D = 1.1706 AU (rms 0.093 mas); using 1.1706 AU
+  fitted - truth = +0.0031 AU = +1.27 sigma (+0.3%)
+  ra: data about the aligned truth track: chi2 46.5 for 72 dof
+  dec: data about the aligned truth track: chi2 55.2 for 72 dof
+  ra: 4 measurements about four: chi2 189496.45; offsets (mas) [-219.8   89.   116.  -116.4], errors (mas) [0.8 0.5 0.6 0.6]
+  ra: 4 measurements about sa: chi2 1072.16; offsets (mas) [-11.5 -10.3 -11.8  -3.4], errors (mas) [0.8 0.5 0.6 0.6]
+  dec: 4 measurements about four: chi2 74769.23; offsets (mas) [114.6 -44.  -78.8  78. ], errors (mas) [0.7 0.5 0.5 0.6]
+  dec: 4 measurements about sa: chi2 524.61; offsets (mas) [3.1 4.2 9.2 6.8], errors (mas) [0.7 0.5 0.5 0.6]
+  4 measurements x 2 axes about the 2-body fit: chi2 1596.78 for 2 dof (8 values, 6 parameters), p = 0.00
+wrote deep-decam-A1a-ccd58-20190602-VR_2_line_deviation.png

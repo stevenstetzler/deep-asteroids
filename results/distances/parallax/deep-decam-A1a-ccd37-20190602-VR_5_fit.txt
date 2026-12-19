@@ -1,0 +1,22 @@
+70 centroids over 3.95 h; transit at None h (hour angle -4.06 to -0.10 h); median SNR 35.1
+  line  chi2/dof  east 7.388   north 4.674   (chi2 502.4, 317.9)
+  four  chi2/dof  east 7.809   north 4.909   (chi2 531.0, 333.8)
+  quad  chi2/dof  east 0.923   north 0.936   (chi2 61.8, 62.7)
+  sa    chi2/dof  east 0.882   north 0.892   (chi2 59.1, 59.8)
+  median errors east 0.0546", north 0.0424"; kept 70 of 70 unflagged centroids; clipped (MJD TAI, robust sigmas): []
+  2-body (topocentric): D = 1.1906 +- 0.3156 (formal) +- 0.3156 (x 1.00) AU   dD/dt = -0.00595 AU/day   chi2 118.9/134
+  distance held at 100 AU (no parallax; other 5 parameters refitted): delta chi2 +14.0
+  2-body, geocentric observer, distance free (no diurnal parallax): D = 0.0228 AU, chi2 129.6 (delta chi2 vs topocentric +10.8; can fall into a spurious near solution)
+  rotation-only line + parallax (earlier model): D = 1.1705 +- 0.3110 AU
+  ra: 2-body model's deviation from the single line: -0.433 to +0.141 arcsec
+  dec: 2-body model's deviation from the single line: -0.086 to +0.210 arcsec
+  truth: delta column 1.0714 AU; noise-free 2-body fit of the truth track D = 1.0715 AU (rms 0.010 mas); using 1.0714 AU
+  fitted - truth = +0.1192 AU = +0.38 sigma (+11.1%)
+  ra: data about the aligned truth track: chi2 59.7 for 68 dof
+  dec: data about the aligned truth track: chi2 59.4 for 68 dof
+  ra: 4 measurements about four: chi2 264.11; offsets (mas) [-150.4  122.4   73.6 -101.2], errors (mas) [16.3 13.2 12.8 13.1]
+  ra: 4 measurements about sa: chi2 2.33; offsets (mas) [-18.5 -10.3  -7.3   4.4], errors (mas) [16.3 13.2 12.8 13.1]
+  dec: 4 measurements about four: chi2 138.20; offsets (mas) [ 73.3 -55.1 -56.4  65.9], errors (mas) [12.3 10.4  9.7 10.3]
+  dec: 4 measurements about sa: chi2 1.68; offsets (mas) [-3.4 12.   2.4  4.8], errors (mas) [12.3 10.4  9.7 10.3]
+  4 measurements x 2 axes about the 2-body fit: chi2 4.01 for 2 dof (8 values, 6 parameters), p = 0.13
+wrote deep-decam-A1a-ccd37-20190602-VR_5_line_deviation.png

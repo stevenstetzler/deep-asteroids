@@ -1,0 +1,18 @@
+check: S_eff of each measured night vs a simulated night with the same geometry
+  example #24        N=103 span 4.2 h H0 +0.93 h dec -13.8 motion +160 deg 0.17 deg/day:  S_eff measured 0.108"  simulated 0.108"
+  2019 GP3           N= 73 span 4.2 h H0 +0.98 h dec -11.8 motion +134 deg 0.53 deg/day:  S_eff measured 0.115"  simulated 0.109"
+  synthetic 4478565  N= 68 span 3.6 h H0 +2.95 h dec -21.2 motion -153 deg 0.37 deg/day:  S_eff measured 0.024"  simulated 0.023"
+  snr_3 ccd42 #0     N=103 span 4.2 h H0 +0.92 h dec -13.8 motion -170 deg 0.20 deg/day:  S_eff measured 0.084"  simulated 0.084"
+  snr_3 ccd41 #49    N=101 span 4.2 h H0 +0.94 h dec -13.9 motion +164 deg 0.16 deg/day:  S_eff measured 0.108"  simulated 0.107"
+  2019 LP27          N= 70 span 4.0 h H0 -2.08 h dec -21.5 motion +143 deg 0.41 deg/day:  S_eff measured 0.032"  simulated 0.044"
+  synthetic 2221093  N= 75 span 4.0 h H0 -2.04 h dec -22.1 motion -151 deg 0.39 deg/day:  S_eff measured 0.174"  simulated 0.183"
+dependence of S_eff on the assumed distance (reference night): {0.3: np.float64(0.0976), 1.0: np.float64(0.0962), 3.0: np.float64(0.0953)}
+  reference night, sigma 0.03": sigma(1/D) 0.031 /AU, 10% distance to 3.21 AU, 3-sigma detection to 10.7 AU
+  reference night, sigma 0.065": sigma(1/D) 0.068 /AU, 10% distance to 1.48 AU, 3-sigma detection to 4.9 AU
+  reference night, sigma 0.09": sigma(1/D) 0.094 /AU, 10% distance to 1.07 AU, 3-sigma detection to 3.6 AU
+  reference night, sigma 0.2": sigma(1/D) 0.208 /AU, 10% distance to 0.48 AU, 3-sigma detection to 1.6 AU
+  reference night, sigma 0.4": sigma(1/D) 0.416 /AU, 10% distance to 0.24 AU, 3-sigma detection to 0.8 AU
+  span scan dec +0: 1h 0.001, 2h 0.006, 3h 0.016, 4h 0.034, 5h 0.062, 6h 0.102, 7h 0.157, 8h 0.227
+  span scan dec -15: 1h 0.004, 2h 0.016, 3h 0.038, 4h 0.069, 5h 0.112, 6h 0.168, 7h 0.238, 8h 0.323
+  span scan dec -30: 1h 0.008, 2h 0.031, 3h 0.069, 4h 0.124, 5h 0.194, 6h 0.281, 7h 0.385, 8h 0.505
+wrote reach.png

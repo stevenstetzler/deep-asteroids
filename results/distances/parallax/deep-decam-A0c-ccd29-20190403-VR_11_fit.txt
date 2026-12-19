@@ -1,0 +1,22 @@
+73 centroids over 4.20 h; transit at 1.13 h (hour angle -1.13 to +3.08 h); median SNR 70.7
+  line  chi2/dof  east 30.929   north 18.581   (chi2 2195.9, 1319.3)
+  four  chi2/dof  east 41.182   north 26.627   (chi2 2923.9, 1890.5)
+  quad  chi2/dof  east 5.673   north 2.763   (chi2 397.1, 193.4)
+  sa    chi2/dof  east 2.973   north 2.736   (chi2 208.1, 191.5)
+  median errors east 0.0381", north 0.0357"; kept 73 of 73 unflagged centroids; clipped (MJD TAI, robust sigmas): []
+  2-body (topocentric): D = 0.5019 +- 0.0086 (formal) +- 0.0146 (x 1.69) AU   dD/dt = +0.00418 AU/day   chi2 399.7/140
+  distance held at 100 AU (no parallax; other 5 parameters refitted): delta chi2 +3060.9
+  2-body, geocentric observer, distance free (no diurnal parallax): D = 887.4873 AU, chi2 3490.6 (delta chi2 vs topocentric +3090.9; can fall into a spurious near solution)
+  rotation-only line + parallax (earlier model): D = 0.5541 +- 0.0100 AU
+  ra: 2-body model's deviation from the single line: -0.154 to +0.513 arcsec
+  dec: 2-body model's deviation from the single line: -0.115 to +0.292 arcsec
+  truth: delta column 0.4946 AU; noise-free 2-body fit of the truth track D = 0.4947 AU (rms 0.005 mas); using 0.4946 AU
+  fitted - truth = +0.0072 AU = +0.50 sigma (+1.5%)
+  ra: data about the aligned truth track: chi2 211.5 for 71 dof
+  dec: data about the aligned truth track: chi2 196.4 for 71 dof
+  ra: 4 measurements about four: chi2 811.30; offsets (mas) [ 106.5  -83.8 -106.4  137.7], errors (mas) [8.  7.4 7.1 8.3]
+  ra: 4 measurements about sa: chi2 25.28; offsets (mas) [-26.5  15.4  20.5  10.4], errors (mas) [8.  7.4 7.1 8.3]
+  dec: 4 measurements about four: chi2 299.37; offsets (mas) [ 69.5 -78.3 -36.8  72.3], errors (mas) [7.7 7.3 7.1 8.4]
+  dec: 4 measurements about sa: chi2 25.26; offsets (mas) [36.5 -8.4  8.4  0.1], errors (mas) [7.7 7.3 7.1 8.4]
+  4 measurements x 2 axes about the 2-body fit: chi2 50.54 for 2 dof (8 values, 6 parameters), p = 0.00
+wrote deep-decam-A0c-ccd29-20190403-VR_11_line_deviation.png
