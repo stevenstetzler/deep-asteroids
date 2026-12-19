@@ -51,4 +51,4 @@ Parallax with and without a 0.05" per-exposure floor added in quadrature, vs the
 all  mpchecker           1217 |   4.6%   74% |  18.5%   18% |  13.3%   39%
 all  synthetic            631 |  30.0%   23% |  48.2%    4% |  11.4%   36%
 
-wrote /mmfs1/gscratch/dirac/stevengs/claude/deep-asteroids/results/diurnal_parallax/ephemeris_survey.png
+wrote ephemeris_survey.png

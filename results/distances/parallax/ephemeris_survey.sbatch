@@ -11,5 +11,5 @@
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 cd "$SLURM_SUBMIT_DIR"
 echo "start $(date) on $(hostname -s) with $SLURM_CPUS_PER_TASK CPUs"
-time ../../.venv/bin/python -W ignore ephemeris_survey.py analyze
+time ../../../.venv/bin/python -W ignore ephemeris_survey.py analyze
 echo "end $(date)"

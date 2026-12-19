@@ -15,4 +15,4 @@ dependence of S_eff on the assumed distance (reference night): {0.3: np.float64(
   span scan dec +0: 1h 0.001, 2h 0.006, 3h 0.016, 4h 0.034, 5h 0.062, 6h 0.102, 7h 0.157, 8h 0.227
   span scan dec -15: 1h 0.004, 2h 0.016, 3h 0.038, 4h 0.069, 5h 0.112, 6h 0.168, 7h 0.238, 8h 0.323
   span scan dec -30: 1h 0.008, 2h 0.031, 3h 0.069, 4h 0.124, 5h 0.194, 6h 0.281, 7h 0.385, 8h 0.505
-wrote /mmfs1/gscratch/dirac/stevengs/claude/deep-asteroids/results/diurnal_parallax/reach.png
+wrote reach.png

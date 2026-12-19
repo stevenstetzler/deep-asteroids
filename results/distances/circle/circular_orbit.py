@@ -9,7 +9,7 @@
    Delta_best the distance along the line of sight at R_best, and a_best = a_app (1.085 - 0.03 a_app). Quoted
    scatter: sigma_R = 0.28 AU, sigma_a = 0.07 AU. Rates are corrected for Earth's rotation (our fit's rates are
    relative to CTIO's own velocity); a variant without that correction is also printed.
-2. **Diurnal parallax** (shortarc.py): the night's 2-body fit, whose 6-parameter state also gives a, e, i.
+2. **Diurnal parallax** (../parallax/shortarc.py): the night's 2-body fit, whose 6-parameter state also gives a, e, i.
 
 Errors on both come from 1000 draws of the fit parameters from their covariance (scaled by sqrt(chi2/dof)).
 
@@ -24,13 +24,14 @@ from astropy.coordinates import get_body_barycentric_posvel
 from astropy.time import Time
 from scipy.optimize import brentq
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+PARALLAX = os.path.join(os.path.dirname(HERE), "parallax")  # the model and the re-measured results live there
+sys.path.insert(0, PARALLAX)
 from shortarc import GM_SUN, ShortArc, east_north, elements, heliocentric_state, load_fit, to_ecliptic, unit  # noqa: E402
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 KMS = (u.au / u.day).to(u.km / u.s)
 RESULTS = [
     ("example #24 (unidentified)", "deep-decam-A0b-ccd41-20190402-VR_24.csv", None),
@@ -138,7 +139,7 @@ if __name__ == "__main__":
     rng = np.random.default_rng(1)
     summary = []
     for name, path, truth in RESULTS:
-        sa, p, cov, rows = load_fit(os.path.join(HERE, path))
+        sa, p, cov, rows = load_fit(os.path.join(PARALLAX, path))
         O, VO, S, VS = frame(sa)
         Og, VOg, _, _ = frame(sa, geocentric=True)
         phi, beta, elong = geometry(p, O, S)
@@ -167,7 +168,7 @@ if __name__ == "__main__":
         el = elements(r, v)
         # truth
         if isinstance(truth, str):
-            tr = np.loadtxt(os.path.join(HERE, truth), delimiter=",", skiprows=1)
+            tr = np.loadtxt(os.path.join(PARALLAX, truth), delimiter=",", skiprows=1)
             tr = tr[[int(np.argmin(np.abs(tr[:, 0] - m))) for m in sa.mjd]]
             tsa = ShortArc(Time(sa.mjd, format="mjd", scale="utc"), tr[:, 2], tr[:, 3])
             tp, _ = tsa.fit()

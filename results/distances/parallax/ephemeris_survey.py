@@ -14,7 +14,7 @@ No re-measurement. For each object the true positions at the night's exposures c
    Scatter about this model is ~0.25 dex. Results are also given per unit error (S_eff) so they can be rescaled.
 3. **Parallax fit accuracy:** the Fisher error sigma(1/D) at the model error (reach.py's sigma_k), and K noisy
    realizations refitted with the full fit, for bias and pull.
-4. **Circular-orbit method** (circular_orbit.py) on the noise-free rates: raw lowest-inclination root and the
+4. **Circular-orbit method** (../circle/circular_orbit.py) on the noise-free rates: raw lowest-inclination root and the
    Ivezic et al. App. B debiased distance.
 
 Usage (inside a Slurm job; uses $SLURM_CPUS_PER_TASK processes):
@@ -36,6 +36,7 @@ from astropy.time import Time
 from astropy.utils import iers
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "circle"))
 from shortarc import CTIO, ShortArc, elements, heliocentric_state  # noqa: E402
 from reach import sigma_k  # noqa: E402
 from circular_orbit import circular, delta_at_R, frame, geometry  # noqa: E402

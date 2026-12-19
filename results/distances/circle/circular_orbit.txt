@@ -52,4 +52,4 @@
   parallax 2-body fit: Delta 1.1736 (+0.0024/-0.0024)  R 2.188 (+0.002/-0.002)  a 2.233 (+0.008/-0.007)  e 0.122 (+0.013/-0.011)  i 23.71 (+0.07/-0.07)   (best fit a 2.234 e 0.123 i 23.71)
   truth (2-body fit of the noise-free injected positions): Delta 1.1706  R 2.1849  a 2.223  e 0.106  i 23.62
 
-wrote /mmfs1/gscratch/dirac/stevengs/claude/deep-asteroids/results/diurnal_parallax/circular_orbit.png
+wrote circular_orbit.png
