@@ -1,5 +1,8 @@
 # Circular-orbit distances for every putative-real tracklet
 
+*The write-up of the circular-orbit method, with its equations and every test of it, is `../EXPLAIN.md`
+(`results/distances/circle/EXPLAIN.md`, in PR #55).*
+
 A single-night distance for each of the **66,302** putative-real VR tracklets, from the Ivezić et al. (2001)
 circular-orbit method. The error is measured on the **29,811** of them matched to mpchecker or synthetic objects.
 Nothing is re-measured. The inputs are each result's fitted linear tracklet in the results database and, for the
@@ -50,7 +53,7 @@ Authoritative results (one per `dedup` cluster) of band='VR' searches that pass 
    - All roots are kept in the `roots` column.
 3. **Debias.** Ivezić et al.'s App. B, R_best = R_app (1.16 − 0.03 R_app), applied for R_app ≤ 5 AU.
 4. **Truth** for the matched tracklets:
-   - A noise-free 2-body fit (`shortarc.py`, from PR #55, validated there against JPL Horizons) to the object's
+   - A noise-free 2-body fit (`shortarc.py`, a copy of `../../parallax/shortarc.py` from PR #55, validated there against JPL Horizons) to the object's
      deep-db ephemeris positions at the same exposures, giving the distance at the same mean time.
    - 29,811 of 29,830 matched tracklets have a fit; 4 have rms > 1 mas.
    - For synthetics, the injected RA/Dec are used.

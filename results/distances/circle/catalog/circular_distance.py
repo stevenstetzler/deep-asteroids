@@ -23,7 +23,7 @@ the least-squares line through CTIO's barycentric position at the search's expos
 time span, which is what that slope sees. Position and rates are evaluated at the mean of those times.
 
 **Truth** for results matched (mean separation < 2") to an mpchecker or synthetic object: a noise-free 2-body
-fit (shortarc.py, copied from results/diurnal_parallax in PR #55, where it is validated against JPL Horizons)
+fit (shortarc.py, copied from results/distances/parallax in PR #55, where it is validated against JPL Horizons)
 to the object's deep-db ephemeris positions at the same exposure times, giving the true distance at the same
 mean time, and the true a, e, i.
 

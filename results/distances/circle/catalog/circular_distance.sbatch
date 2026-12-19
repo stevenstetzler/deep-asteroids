@@ -10,7 +10,7 @@
 #SBATCH --output=%x-%j.out
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 cd "$SLURM_SUBMIT_DIR"
-PY=${PY:-../../.venv/bin/python}  # any Python with numpy, scipy, astropy, matplotlib
+PY=${PY:-../../../../.venv/bin/python}  # any Python with numpy, scipy, astropy, matplotlib
 echo "start $(date) on $(hostname -s) with $SLURM_CPUS_PER_TASK CPUs"
 time $PY -W ignore circular_distance.py estimate
 time $PY -W ignore circular_distance.py truth
